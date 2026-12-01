@@ -1,0 +1,114 @@
+name: Build StudyXTasleem APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: "Also build signed Release APK/AAB (requires KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD secrets)"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Restore debug signing keystore
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64"
+          fi
+
+      - name: Ensure secrets env fallback exists
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+      - name: Run JVM unit tests
+        run: gradle :app:testDebugUnitTest --tests com.example.ExampleUnitTest --no-daemon
+
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Rename Debug APK for easy download
+        run: |
+          mkdir -p release-apks
+          cp app/build/outputs/apk/debug/app-debug.apk release-apks/StudyXTasleem-debug.apk
+          ls -lh release-apks/StudyXTasleem-debug.apk
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyXTasleem-Debug-APK
+          path: release-apks/StudyXTasleem-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build Signed Release APK & AAB (if secrets configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        if: env.KEYSTORE_BASE64 != '' && (inputs.build_release == true || inputs.build_release == 'true' || startsWith(github.ref, 'refs/tags/v'))
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+          export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
+          gradle :app:assembleRelease :app:bundleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk release-apks/StudyXTasleem-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab release-apks/StudyXTasleem-release.aab
+
+      - name: Upload Signed Release APK & AAB artifacts
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        if: env.KEYSTORE_BASE64 != '' && (inputs.build_release == true || inputs.build_release == 'true' || startsWith(github.ref, 'refs/tags/v'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyXTasleem-Release-Builds
+          path: |
+            release-apks/StudyXTasleem-release.apk
+            release-apks/StudyXTasleem-release.aab
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publish GitHub Release on version tag (v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-apks/StudyXTasleem-*.apk
+            release-apks/StudyXTasleem-*.aab

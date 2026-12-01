@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "User-authored multi-class study note stored per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "className": {
+          "type": "string",
+          "description": "Class level such as Class 10 or Class 12"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Academic subject name"
+        },
+        "title": {
+          "type": "string",
+          "description": "Note title"
+        },
+        "content": {
+          "type": "string",
+          "description": "Note body content"
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the note is pinned"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "className", "subject", "title", "content", "pinned", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "Study planner task item stored per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject category"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["HIGH", "MEDIUM", "LOW"],
+          "description": "Task priority level"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion flag"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "title", "subject", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "User flashcard with question, answer, and mastery status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject label"
+        },
+        "front": {
+          "type": "string",
+          "description": "Question or prompt text"
+        },
+        "back": {
+          "type": "string",
+          "description": "Answer or formula text"
+        },
+        "mastered": {
+          "type": "boolean",
+          "description": "Whether the card is mastered"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "subject", "front", "back", "mastered", "createdAt", "updatedAt"]
+    },
+    "GameScore": {
+      "title": "GameScore",
+      "description": "High score and session counter per mini-game or quiz.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "gameKey": {
+          "type": "string",
+          "description": "Identifier of game or quiz mode"
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Best recorded score"
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Number of completed sessions"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "gameKey", "highScore", "gamesPlayed", "createdAt", "updatedAt"]
+    },
+    "CourseClass": {
+      "title": "CourseClass",
+      "description": "User-managed class schedule entry with professor name, room location, days, and timing.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "courseName": {
+          "type": "string",
+          "description": "Course or class title"
+        },
+        "courseCode": {
+          "type": "string",
+          "description": "Optional course code such as CS-201"
+        },
+        "professorName": {
+          "type": "string",
+          "description": "Instructor or professor name"
+        },
+        "roomLocation": {
+          "type": "string",
+          "description": "Classroom, lab, or building location"
+        },
+        "daysOfWeek": {
+          "type": "array",
+          "description": "Scheduled days of the week (Mon..Sun)"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Class start time label"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Class end time label"
+        },
+        "colorTag": {
+          "type": "string",
+          "enum": ["CYAN", "EMERALD", "GOLD", "VIOLET"],
+          "description": "Visual accent tag for the course card"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "courseName", "courseCode", "professorName", "roomLocation", "daysOfWeek", "startTime", "endTime", "colorTag", "createdAt", "updatedAt"]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Class 9 student learning profile, streak, medium, bookmarks, completed chapters, and offline downloads.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID matching request.auth.uid" },
+        "studyMedium": { "type": "string", "enum": ["English", "Hindi"], "description": "Active syllabus medium" },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily target study minutes" },
+        "streakDays": { "type": "integer", "description": "Consecutive daily study streak" },
+        "lastStudyDay": { "type": "integer", "description": "Last active epoch day" },
+        "examDateEpochDay": { "type": "integer", "description": "Target annual exam epoch day" },
+        "completedChapterIds": { "type": "array", "description": "Completed Class 9 chapter IDs" },
+        "bookmarkedQuestionIds": { "type": "array", "description": "Bookmarked NCERT/practice question IDs" },
+        "recentChapterIds": { "type": "array", "description": "Recently studied chapter IDs" },
+        "downloadedChapterIds": { "type": "array", "description": "Offline cached chapter IDs" },
+        "weeklyStudyMinutes": { "type": "array", "description": "7-element Mon-Sun study minutes array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studyMedium", "dailyGoalMinutes", "streakDays", "lastStudyDay", "examDateEpochDay", "completedChapterIds", "bookmarkedQuestionIds", "recentChapterIds", "downloadedChapterIds", "weeklyStudyMinutes", "createdAt", "updatedAt"]
+    },
+    "TestResult": {
+      "title": "TestResult",
+      "description": "Completed Online Test Series attempt score and analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID matching request.auth.uid" },
+        "testTitle": { "type": "string", "description": "Title of test taken" },
+        "subjectName": { "type": "string", "description": "Subject or Full Syllabus" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "Mixed"] },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "scorePercent": { "type": "integer" },
+        "timeSpentSeconds": { "type": "integer" },
+        "weakTopics": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "testTitle", "subjectName", "difficulty", "totalQuestions", "correctCount", "scorePercent", "timeSpentSeconds", "weakTopics", "createdAt", "updatedAt"]
+    },
+    "AdminContentItem": {
+      "title": "AdminContentItem",
+      "description": "Admin-managed custom subject, chapter, Q&A, sample paper, MCQ, syllabus, study note, or PDF entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID matching request.auth.uid" },
+        "itemType": { "type": "string", "enum": ["SUBJECT", "CHAPTER", "QA", "SAMPLE_PAPER", "MCQ", "SYLLABUS", "NOTE_MATERIAL", "PDF"] },
+        "subjectId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "body": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "medium": { "type": "string", "enum": ["English", "Hindi", "Both"] },
+        "localPdfPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemType", "subjectId", "title", "subtitle", "body", "difficulty", "medium", "localPdfPath", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "User's personal multi-class study notes"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "User's study planner tasks"
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "User's custom flashcards"
+    },
+    "/users/{userId}/game_scores/{gameId}": {
+      "schema": { "$ref": "#/entities/GameScore" },
+      "description": "User's game & quiz high scores"
+    },
+    "/users/{userId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/CourseClass" },
+      "description": "User's scheduled courses with professor names and room locations"
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/StudentProgress" },
+      "description": "User's Class 9 study progress, bookmarks, streak, and offline cache tracking"
+    },
+    "/users/{userId}/test_results/{resultId}": {
+      "schema": { "$ref": "#/entities/TestResult" },
+      "description": "User's completed Online Test Series results"
+    },
+    "/users/{userId}/admin_items/{itemId}": {
+      "schema": { "$ref": "#/entities/AdminContentItem" },
+      "description": "Admin-managed custom Class 9 subjects, chapters, PDFs, Q&As, papers, and tests"
+    }
+  }
+}

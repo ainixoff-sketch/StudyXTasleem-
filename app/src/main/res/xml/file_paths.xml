@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="khare_pdfs"
+        path="khare_pdfs/" />
+    <files-path
+        name="offline_class9"
+        path="offline_class9/" />
+    <files-path
+        name="admin_pdfs"
+        path="admin_pdfs/" />
+</paths>
