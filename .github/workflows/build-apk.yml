@@ -51,6 +51,9 @@ jobs:
           SDKMANAGER="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
           if [ -x "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK_DIR/platforms/android-36.1" ] || [ ! -d "$SDK_DIR/build-tools/36.0.0" ]; then
+              yes | "$SDKMANAGER" --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0"
+            fi
           fi
           ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
 
@@ -73,10 +76,34 @@ jobs:
           fi
 
       - name: Run JVM unit tests
-        run: gradle :app:testDebugUnitTest --tests com.example.ExampleUnitTest --no-daemon
+        run: |
+          gradle :app:testDebugUnitTest \
+            --tests com.example.ExampleUnitTest \
+            --no-daemon \
+            --no-configuration-cache \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
+
+      - name: Upload Unit Test Reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyXTasleem-Test-Failure-Reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: |
+          gradle :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
 
       - name: Rename Debug APK for easy download
         run: |
@@ -101,7 +128,12 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
           export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
-          gradle :app:assembleRelease :app:bundleRelease --no-daemon
+          gradle :app:assembleRelease :app:bundleRelease \
+            --no-daemon \
+            --no-configuration-cache \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
           cp app/build/outputs/apk/release/app-release.apk release-apks/StudyXTasleem-release.apk
           cp app/build/outputs/bundle/release/app-release.aab release-apks/StudyXTasleem-release.aab
 

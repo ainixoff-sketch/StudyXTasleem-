@@ -42,10 +42,30 @@ jobs:
           accept-android-sdk-licenses: "true"
           log-accepted-android-sdk-licenses: "false"
 
+      - name: Verify Android SDK & ensure licenses accepted
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using Android SDK at: $SDK_DIR"
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK_DIR/platforms/android-36.1" ] || [ ! -d "$SDK_DIR/build-tools/36.0.0" ]; then
+              yes | "$SDKMANAGER" --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0"
+            fi
+          fi
+          ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
+
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+
+      - name: Restore debug signing keystore
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64"
+          fi
 
       - name: Ensure secrets env fallback exists
         run: |
@@ -53,12 +73,23 @@ jobs:
             cp .env.example .env
           fi
 
-      - name: Run Unit Tests
+      - name: Run JVM unit tests
         run: |
           if [ "${{ inputs.test_scope }}" = "all" ]; then
-            gradle :app:testDebugUnitTest --no-daemon
+            gradle :app:testDebugUnitTest \
+              --no-daemon \
+              --no-configuration-cache \
+              --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2
           else
-            gradle :app:testDebugUnitTest --tests com.example.ExampleUnitTest --no-daemon
+            gradle :app:testDebugUnitTest \
+              --tests com.example.ExampleUnitTest \
+              --no-daemon \
+              --no-configuration-cache \
+              --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2
           fi
 
       - name: Upload Unit Test Reports
@@ -69,4 +100,5 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
           retention-days: 14
