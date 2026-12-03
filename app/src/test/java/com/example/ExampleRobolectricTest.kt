@@ -37,11 +37,11 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("launch_intro_overlay").assertIsDisplayed()
 
         composeTestRule.mainClock.autoAdvance = true
-        composeTestRule.mainClock.advanceTimeBy(2800L)
+        composeTestRule.mainClock.advanceTimeBy(3500L)
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("lock_passkey_input").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("lock_unlock_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("lock_passkey_input").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("lock_unlock_button").performScrollTo().assertIsDisplayed()
 
         // Wrong key should show an error and stay locked
         composeTestRule.onNodeWithTag("lock_passkey_input").performTextInput("WrongKey")

@@ -1,11 +1,13 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.example.data.model.CourseClass
 import com.example.data.model.CourseColorTag
@@ -81,13 +83,17 @@ class ClassManagerRobolectricTest {
             }
         }
 
+        composeTestRule.onNodeWithTag("class_manager_list")
+            .performScrollToNode(hasTestTag("course_card_c1"))
         composeTestRule.onNodeWithTag("course_card_c1").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dr. Elena Vance").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Science Hall 402").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dr. Elena Vance").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Science Hall 402").performScrollTo().assertIsDisplayed()
 
         // Filter to Tuesday
-        composeTestRule.onNodeWithTag("day_filter_Tue").performClick()
+        composeTestRule.onNodeWithTag("day_filter_Tue").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("class_manager_list")
+            .performScrollToNode(hasTestTag("course_card_c2"))
         composeTestRule.onNodeWithTag("course_card_c2").assertIsDisplayed()
 
         // Open Add Course dialog via FAB

@@ -38,24 +38,30 @@ jobs:
           java-version: "21"
 
       - name: Set up Android SDK (API 36.1 & Build-Tools 36.0.0)
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: "platform-tools platforms;android-36.1 platforms;android-36 build-tools;36.0.0"
-          accept-android-sdk-licenses: "true"
-          log-accepted-android-sdk-licenses: "false"
+          packages: |
+            platform-tools
+            platforms;android-36.1
+            platforms;android-36
+            build-tools;36.0.0
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
       - name: Verify Android SDK & ensure licenses accepted
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "Using Android SDK at: $SDK_DIR"
-          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
-          if [ -x "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
+            ({ yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1) || true
             if [ ! -d "$SDK_DIR/platforms/android-36.1" ] || [ ! -d "$SDK_DIR/build-tools/36.0.0" ]; then
-              yes | "$SDKMANAGER" --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0"
+              ({ yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0")
             fi
           fi
           ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
+          test -d "$SDK_DIR/platforms/android-36.1"
+          test -d "$SDK_DIR/build-tools/36.0.0"
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
@@ -77,12 +83,21 @@ jobs:
 
       - name: Run JVM unit tests
         run: |
-          gradle :app:testDebugUnitTest \
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+          java -version
+          "$GRADLE_CMD" --version
+          "$GRADLE_CMD" :app:testDebugUnitTest \
             --tests com.example.ExampleUnitTest \
             --no-daemon \
             --no-configuration-cache \
+            --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Upload Unit Test Reports on failure
@@ -98,11 +113,18 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          gradle :app:assembleDebug \
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+          "$GRADLE_CMD" :app:assembleDebug \
             --no-daemon \
             --no-configuration-cache \
+            --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Rename Debug APK for easy download
@@ -126,13 +148,20 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         if: env.KEYSTORE_BASE64 != '' && (inputs.build_release == true || inputs.build_release == 'true' || startsWith(github.ref, 'refs/tags/v'))
         run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
           echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
           export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
-          gradle :app:assembleRelease :app:bundleRelease \
+          "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
             --no-daemon \
             --no-configuration-cache \
+            --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
           cp app/build/outputs/apk/release/app-release.apk release-apks/StudyXTasleem-release.apk
           cp app/build/outputs/bundle/release/app-release.aab release-apks/StudyXTasleem-release.aab
