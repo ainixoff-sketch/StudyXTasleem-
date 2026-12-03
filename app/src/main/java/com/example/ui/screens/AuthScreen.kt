@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,11 +44,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.auth.isFirebaseConfigured
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
@@ -59,8 +65,11 @@ import com.example.ui.theme.ObsidianSurface
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
-    onLockApp: () -> Unit
+    onLockApp: () -> Unit,
+    onContinueOffline: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val firebaseConfigured = remember(context) { isFirebaseConfigured(context) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Box(
@@ -159,6 +168,24 @@ fun AuthScreen(
                 }
             }
 
+            if (!firebaseConfigured) {
+                TasleemGlassCard(accentColor = CyberGold) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Offline APK Build (Firebase Not Bundled)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CyberGold
+                        )
+                        Text(
+                            text = "GitHub APK builds omit google-services.json unless GOOGLE_SERVICES_JSON_BASE64 is set in GitHub Secrets. Use Offline Study Mode below for NCERT books, tests, calculators & games.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             AnimatedVisibility(visible = errorMsg != null) {
                 TasleemGlassCard(accentColor = CrimsonAlert) {
                     Text(
@@ -173,6 +200,32 @@ fun AuthScreen(
                 onAuthSuccess = onAuthSuccess,
                 onAuthError = { errorMsg = it }
             )
+
+            if (!firebaseConfigured) {
+                Button(
+                    onClick = onContinueOffline,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeonEmerald,
+                        contentColor = Color(0xFF002114)
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("continue_offline_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Continue Offline (Study, Calculators & Games)",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     }
 }

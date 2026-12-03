@@ -183,6 +183,7 @@ fun TasleemRoot() {
     var showLaunchIntro by rememberSaveable { mutableStateOf(true) }
     var isAppLocked by rememberSaveable { mutableStateOf(true) }
     var arenaUnlockedInSession by rememberSaveable { mutableStateOf(false) }
+    var offlineStudyMode by rememberSaveable { mutableStateOf(false) }
 
     val auth: FirebaseAuth? = remember(context) {
         runCatching {
@@ -252,18 +253,22 @@ fun TasleemRoot() {
                     autoTriggerBiometric = !showLaunchIntro,
                     onUnlocked = { isAppLocked = false }
                 )
-            } else if (currentUser == null) {
+            } else if (currentUser == null && !offlineStudyMode) {
                 AuthScreen(
-                    onAuthSuccess = {},
-                    onLockApp = { isAppLocked = true }
+                    onAuthSuccess = { offlineStudyMode = false },
+                    onLockApp = { isAppLocked = true },
+                    onContinueOffline = { offlineStudyMode = true }
                 )
             } else {
-                val uid = currentUser!!.uid
+                val activeUser = currentUser
+                val isOffline = activeUser == null
+                val uid = activeUser?.uid ?: "offline_local"
                 key(uid) {
                     TasleemWorkspace(
                         currentUserId = uid,
-                        userEmail = currentUser?.email,
-                        userName = currentUser?.displayName,
+                        isOfflineMode = isOffline,
+                        userEmail = activeUser?.email,
+                        userName = activeUser?.displayName ?: if (isOffline) "Offline Scholar" else null,
                         securitySettings = securitySettings,
                         arenaUnlockedInSession = arenaUnlockedInSession,
                         onUnlockArenaSession = { arenaUnlockedInSession = true },
@@ -296,7 +301,12 @@ fun TasleemRoot() {
                             isAppLocked = true
                         },
                         onSignOut = {
-                            signOut(credentialManager, scope)
+                            if (isOffline) {
+                                offlineStudyMode = false
+                            } else {
+                                offlineStudyMode = false
+                                signOut(credentialManager, scope)
+                            }
                         }
                     )
                 }
@@ -319,6 +329,7 @@ fun TasleemRoot() {
 @Composable
 private fun TasleemWorkspace(
     currentUserId: String,
+    isOfflineMode: Boolean,
     userEmail: String?,
     userName: String?,
     securitySettings: SecuritySettings,
@@ -339,9 +350,14 @@ private fun TasleemWorkspace(
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                TasleemViewModel(TasleemRepository(db), currentUserId)
+                val repo = if (isOfflineMode) {
+                    null
+                } else {
+                    val databaseId = app.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    TasleemRepository(db)
+                }
+                TasleemViewModel(repo, currentUserId)
             }
         }
     )
@@ -694,7 +710,8 @@ private fun TasleemWorkspace(
                                     showAdminPanel = true
                                 },
                                 onLockAppNow = onLockAppNow,
-                                onSignOut = onSignOut
+                                onSignOut = onSignOut,
+                                isOfflineMode = isOfflineMode
                             )
                             else -> when (selectedTab) {
                                 0 -> DashboardScreen(

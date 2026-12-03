@@ -48,6 +48,8 @@ private fun resolveDefaultWebClientId(context: Context): String? {
         ?.takeIf { it.isNotBlank() }
 }
 
+fun isFirebaseConfigured(context: Context): Boolean = isFirebaseInitialized(context)
+
 private fun isFirebaseInitialized(context: Context): Boolean {
     return runCatching {
         if (FirebaseApp.getApps(context).isEmpty()) {

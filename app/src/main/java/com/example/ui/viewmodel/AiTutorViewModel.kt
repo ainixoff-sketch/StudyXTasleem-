@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.QuizQuestion
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
@@ -90,6 +91,13 @@ class AiTutorViewModel : ViewModel() {
             return
         }
 
+        if (runCatching { FirebaseApp.getInstance() }.isFailure) {
+            _explainState.value = AiExplainState.Error(
+                "Gemini AI requires Firebase config (google-services.json) in the build. All NCERT lessons, tests, calculators & games work offline."
+            )
+            return
+        }
+
         viewModelScope.launch {
             _explainState.value = AiExplainState.Loading
             val accumulated = StringBuilder()
@@ -127,6 +135,13 @@ class AiTutorViewModel : ViewModel() {
         val cleanTopic = topic.trim()
         if (cleanTopic.isEmpty()) {
             _quizState.value = AiQuizState.Error("Please enter a topic for quiz generation.")
+            return
+        }
+
+        if (runCatching { FirebaseApp.getInstance() }.isFailure) {
+            _quizState.value = AiQuizState.Error(
+                "Gemini AI quiz generation requires Firebase config (google-services.json) in the build. Use the built-in Class 9 Online Test Bank offline."
+            )
             return
         }
 

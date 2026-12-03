@@ -86,7 +86,8 @@ fun VaultScreen(
     onToggleDailyReminder: (Boolean) -> Unit = {},
     onOpenAdminPanel: () -> Unit = {},
     onLockAppNow: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    isOfflineMode: Boolean = false
 ) {
     val context = LocalContext.current
     val notesCount = (notesState as? UiState.Success)?.data?.size ?: 0
@@ -124,7 +125,11 @@ fun VaultScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(userName?.ifBlank { "Class 9 Scholar" } ?: "Class 9 Scholar", style = MaterialTheme.typography.titleLarge)
-                        Text(userEmail ?: "Cloud Synced Account", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            userEmail ?: if (isOfflineMode) "Offline Study Mode (Local)" else "Cloud Synced Account",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Text("Class 9 CBSE/NCERT (2026–27) • ${securitySettings.studyMedium} Medium", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
                     }
                     StatusPill("${progress.streakDays}d STREAK", NeonEmerald)
@@ -334,7 +339,10 @@ fun VaultScreen(
             ) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = CrimsonAlert)
                 Spacer(Modifier.width(8.dp))
-                Text("Sign Out of Cloud Sync", color = CrimsonAlert)
+                Text(
+                    if (isOfflineMode) "Exit Offline Mode" else "Sign Out of Cloud Sync",
+                    color = CrimsonAlert
+                )
             }
         }
     }
