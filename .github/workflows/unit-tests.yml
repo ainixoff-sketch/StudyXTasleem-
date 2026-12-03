@@ -1,0 +1,72 @@
+name: Run StudyXTasleem Unit Tests
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      test_scope:
+        description: "Test scope: jvm-only (ExampleUnitTest) or all (JVM + Robolectric UI tests)"
+        required: true
+        default: "jvm-only"
+        type: choice
+        options:
+          - jvm-only
+          - all
+
+jobs:
+  unit-tests:
+    name: Run Android Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK (API 36.1 & Build-Tools 36.0.0)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36.1 platforms;android-36 build-tools;36.0.0"
+          accept-android-sdk-licenses: "true"
+          log-accepted-android-sdk-licenses: "false"
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Ensure secrets env fallback exists
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+      - name: Run Unit Tests
+        run: |
+          if [ "${{ inputs.test_scope }}" = "all" ]; then
+            gradle :app:testDebugUnitTest --no-daemon
+          else
+            gradle :app:testDebugUnitTest --tests com.example.ExampleUnitTest --no-daemon
+          fi
+
+      - name: Upload Unit Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyXTasleem-Unit-Test-Reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          retention-days: 14
