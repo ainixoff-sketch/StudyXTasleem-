@@ -138,11 +138,14 @@ jobs:
 
       - name: Run JVM unit tests
         run: |
-          if [ -f ./gradlew ]; then
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x ./gradlew
             GRADLE_CMD="./gradlew"
           else
-            GRADLE_CMD="gradle"
+            echo "Neither gradle nor gradlew wrapper found" >&2
+            exit 1
           fi
           java -version
           "$GRADLE_CMD" --version
@@ -152,7 +155,7 @@ jobs:
             --no-configuration-cache \
             --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Upload Unit Test Reports on failure
@@ -168,18 +171,21 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          if [ -f ./gradlew ]; then
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x ./gradlew
             GRADLE_CMD="./gradlew"
           else
-            GRADLE_CMD="gradle"
+            echo "Neither gradle nor gradlew wrapper found" >&2
+            exit 1
           fi
           "$GRADLE_CMD" :app:assembleDebug \
             --no-daemon \
             --no-configuration-cache \
             --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Rename Debug APK for easy download
@@ -203,11 +209,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         if: env.KEYSTORE_BASE64 != '' && (inputs.build_release == true || inputs.build_release == 'true' || startsWith(github.ref, 'refs/tags/v'))
         run: |
-          if [ -f ./gradlew ]; then
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x ./gradlew
             GRADLE_CMD="./gradlew"
           else
-            GRADLE_CMD="gradle"
+            echo "Neither gradle nor gradlew wrapper found" >&2
+            exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
           export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
@@ -216,7 +225,7 @@ jobs:
             --no-configuration-cache \
             --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
           cp app/build/outputs/apk/release/app-release.apk release-apks/StudyXTasleem-release.apk
           cp app/build/outputs/bundle/release/app-release.aab release-apks/StudyXTasleem-release.aab

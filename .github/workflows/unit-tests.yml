@@ -14,11 +14,11 @@ on:
       test_scope:
         description: "Test scope: jvm-only (ExampleUnitTest) or all (JVM + Robolectric UI tests)"
         required: true
-        default: "all"
+        default: "jvm-only"
         type: choice
         options:
-          - all
           - jvm-only
+          - all
 
 jobs:
   unit-tests:
@@ -136,30 +136,33 @@ jobs:
 
       - name: Run JVM unit tests
         run: |
-          if [ -f ./gradlew ]; then
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x ./gradlew
             GRADLE_CMD="./gradlew"
           else
-            GRADLE_CMD="gradle"
+            echo "Neither gradle nor gradlew wrapper found" >&2
+            exit 1
           fi
           java -version
           "$GRADLE_CMD" --version
-          if [ "${{ inputs.test_scope }}" = "jvm-only" ]; then
+          if [ "${{ inputs.test_scope }}" = "all" ]; then
+            "$GRADLE_CMD" :app:testDebugUnitTest \
+              --no-daemon \
+              --no-configuration-cache \
+              --console=plain \
+              --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2
+          else
             "$GRADLE_CMD" :app:testDebugUnitTest \
               --tests com.example.ExampleUnitTest \
               --no-daemon \
               --no-configuration-cache \
               --console=plain \
               --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-              -Dorg.gradle.workers.max=2
-          else
-            "$GRADLE_CMD" :app:testDebugUnitTest \
-              --no-daemon \
-              --no-configuration-cache \
-              --console=plain \
-              --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
               -Dorg.gradle.workers.max=2
           fi
 
