@@ -2,6 +2,12 @@
 
 Is project mein `.github/workflows/build-apk.yml` add kar diya gaya hai taaki aap **GitHub** se seedha `.apk` file build aur download kar sakein.
 
+## Configured GitHub Android SDK & Toolchain
+- **Android SDK Platforms:** `platforms;android-36.1` & `platforms;android-36` (`compileSdk 36.1`, `targetSdk 36`, `minSdk 24`)
+- **Android Build-Tools:** `build-tools;36.0.0` & `platform-tools`
+- **Auto License Acceptance:** `accept-android-sdk-licenses: true` + `sdkmanager --licenses`
+- **JDK & Gradle:** Temurin JDK `21` + Gradle `9.3.1`
+
 ## Step 1: Project ko GitHub par Push karein
 1. AI Studio ke **Settings / GitHub** menu se **Push to GitHub** karein (ya **Export ZIP** download karke apne GitHub repo mein upload karein).
 2. Dhyaan rakhein ki `.github/workflows/build-apk.yml`, `debug.keystore.base64`, aur `app/google-services.json` repo mein push hon.
