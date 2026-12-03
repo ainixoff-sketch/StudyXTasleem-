@@ -37,30 +37,85 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK (API 36.1 & Build-Tools 36.0.0)
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platform-tools
-            platforms;android-36.1
-            platforms;android-36
-            build-tools;36.0.0
-          accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
-
-      - name: Verify Android SDK & ensure licenses accepted
+      - name: Set up Android SDK
         run: |
-          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          echo "Using Android SDK at: $SDK_DIR"
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
-            ({ yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1) || true
-            if [ ! -d "$SDK_DIR/platforms/android-36.1" ] || [ ! -d "$SDK_DIR/build-tools/36.0.0" ]; then
-              ({ yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0")
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if ! mkdir -p "$SDK_DIR" 2>/dev/null || [ ! -w "$SDK_DIR" ]; then
+            SDK_DIR="${HOME}/android-sdk"
+            mkdir -p "$SDK_DIR"
+          fi
+
+          install_latest_cmdline_tools() {
+            echo "Installing latest Android cmdline-tools into $SDK_DIR/cmdline-tools/latest..."
+            ZIP_NAME="$(curl -fsSL https://dl.google.com/android/repository/repository2-3.xml | python3 -c "import sys, xml.etree.ElementTree as ET; root = ET.fromstring(sys.stdin.read()); pkgs = [a.findtext('.//complete/url') for p in root.findall('.//remotePackage') if p.get('path') == 'cmdline-tools;latest' for a in p.findall('.//archive') if a.findtext('host-os') == 'linux']; print(pkgs[0])")"
+            TMP_DIR="$(mktemp -d)"
+            curl -fsSL "https://dl.google.com/android/repository/$ZIP_NAME" -o "$TMP_DIR/cmdline-tools.zip"
+            rm -rf "$SDK_DIR/cmdline-tools/latest"
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            unzip -q "$TMP_DIR/cmdline-tools.zip" -d "$TMP_DIR/extracted"
+            mv "$TMP_DIR/extracted/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+            rm -rf "$TMP_DIR"
+          }
+
+          find_sdkmanager() {
+            if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+              echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            elif command -v sdkmanager >/dev/null 2>&1; then
+              command -v sdkmanager
+            else
+              find "$SDK_DIR/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1 || true
+            fi
+          }
+
+          run_sdkmanager_yes() {
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "$@"
+            local rc=$?
+            set -o pipefail
+            return $rc
+          }
+
+          SDKMANAGER="$(find_sdkmanager)"
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            install_latest_cmdline_tools
+            SDKMANAGER="$(find_sdkmanager)"
+          fi
+
+          run_sdkmanager_yes --licenses >/dev/null 2>&1 || true
+
+          if [ ! -f "$SDK_DIR/platforms/android-36.1/android.jar" ] || \
+             [ ! -f "$SDK_DIR/platforms/android-36/android.jar" ] || \
+             [ ! -d "$SDK_DIR/build-tools/36.0.0" ] || \
+             [ ! -d "$SDK_DIR/platform-tools" ]; then
+            if ! run_sdkmanager_yes --channel=0 --install \
+              "platform-tools" \
+              "platforms;android-36.1" \
+              "platforms;android-36" \
+              "build-tools;36.0.0"; then
+              echo "Existing sdkmanager failed; installing latest cmdline-tools and retrying..."
+              install_latest_cmdline_tools
+              SDKMANAGER="$(find_sdkmanager)"
+              run_sdkmanager_yes --licenses >/dev/null 2>&1 || true
+              run_sdkmanager_yes --channel=0 --install \
+                "platform-tools" \
+                "platforms;android-36.1" \
+                "platforms;android-36" \
+                "build-tools;36.0.0"
             fi
           fi
+
+          run_sdkmanager_yes --licenses >/dev/null 2>&1 || true
+
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
+
+          echo "Android SDK ready at: $SDK_DIR"
           ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
-          test -d "$SDK_DIR/platforms/android-36.1"
+          test -f "$SDK_DIR/platforms/android-36.1/android.jar"
+          test -f "$SDK_DIR/platforms/android-36/android.jar"
           test -d "$SDK_DIR/build-tools/36.0.0"
 
       - name: Set up Gradle 9.3.1
