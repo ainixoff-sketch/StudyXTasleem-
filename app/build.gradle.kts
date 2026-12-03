@@ -67,7 +67,7 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all { test ->
-        test.maxHeapSize = "1536m"
+        test.maxHeapSize = "1024m"
         test.jvmArgs("-XX:MaxMetaspaceSize=512m")
         test.testLogging {
           events("passed", "skipped", "failed")

@@ -117,8 +117,10 @@ import com.example.ui.viewmodel.TasleemViewModel
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
@@ -182,14 +184,17 @@ fun TasleemRoot() {
     var isAppLocked by rememberSaveable { mutableStateOf(true) }
     var arenaUnlockedInSession by rememberSaveable { mutableStateOf(false) }
 
-    val auth = remember {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
-        }
-        Firebase.auth
+    val auth: FirebaseAuth? = remember(context) {
+        runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            if (FirebaseApp.getApps(context).isNotEmpty()) Firebase.auth else null
+        }.getOrNull()
     }
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val authFlow = remember(auth) { auth?.authStateFlow() ?: flowOf(null) }
+    val currentUser by authFlow.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var backgroundedAtMs by rememberSaveable { mutableStateOf(0L) }
@@ -227,8 +232,8 @@ fun TasleemRoot() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(isAppLocked) {
-        if (!isAppLocked && auth.currentUser == null) {
+    LaunchedEffect(isAppLocked, auth) {
+        if (!isAppLocked && auth != null && auth.currentUser == null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,

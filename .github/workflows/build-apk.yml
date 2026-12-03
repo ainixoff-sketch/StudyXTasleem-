@@ -129,6 +129,10 @@ jobs:
             base64 -d debug.keystore.base64 > debug.keystore
             echo "Restored debug.keystore from debug.keystore.base64"
           fi
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -noprompt -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated fallback debug.keystore"
+          fi
 
       - name: Ensure secrets env fallback exists
         run: |
@@ -136,19 +140,54 @@ jobs:
             cp .env.example .env
           fi
 
+      - name: Restore google-services.json (if secret configured)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret"
+            elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret"
+            else
+              echo "app/google-services.json not present; continuing with MissingGoogleServicesStrategy.WARN"
+            fi
+          fi
+
+      - name: Resolve Gradle 9.3.1
+        run: |
+          GRADLE_BIN=""
+          GRADLE_VER=""
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_VER="$(gradle --version 2>/dev/null || true)"
+          fi
+          case "$GRADLE_VER" in
+            *"Gradle 9."*)
+              GRADLE_BIN="$(command -v gradle)"
+              ;;
+          esac
+          if [ -z "$GRADLE_BIN" ] && [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            GRADLE_BIN="./gradlew"
+          fi
+          if [ -z "$GRADLE_BIN" ]; then
+            echo "Downloading Gradle 9.3.1 distribution..."
+            mkdir -p "$HOME/.gradle-9.3.1"
+            curl -fsSL "https://services.gradle.org/distributions/gradle-9.3.1-bin.zip" -o /tmp/gradle-9.3.1-bin.zip
+            unzip -q -o /tmp/gradle-9.3.1-bin.zip -d "$HOME/.gradle-9.3.1"
+            rm -f /tmp/gradle-9.3.1-bin.zip
+            GRADLE_BIN="$HOME/.gradle-9.3.1/gradle-9.3.1/bin/gradle"
+          fi
+          echo "GRADLE_CMD=$GRADLE_BIN" >> "$GITHUB_ENV"
+          echo "Resolved Gradle command: $GRADLE_BIN"
+          java -version
+          "$GRADLE_BIN" --version
+
       - name: Run JVM unit tests
         run: |
-          if command -v gradle >/dev/null 2>&1; then
-            GRADLE_CMD="gradle"
-          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            GRADLE_CMD="./gradlew"
-          else
-            echo "Neither gradle nor gradlew wrapper found" >&2
-            exit 1
-          fi
-          java -version
-          "$GRADLE_CMD" --version
           "$GRADLE_CMD" :app:testDebugUnitTest \
             --tests com.example.ExampleUnitTest \
             --no-daemon \
@@ -171,15 +210,6 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          if command -v gradle >/dev/null 2>&1; then
-            GRADLE_CMD="gradle"
-          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            GRADLE_CMD="./gradlew"
-          else
-            echo "Neither gradle nor gradlew wrapper found" >&2
-            exit 1
-          fi
           "$GRADLE_CMD" :app:assembleDebug \
             --no-daemon \
             --no-configuration-cache \
@@ -209,15 +239,6 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         if: env.KEYSTORE_BASE64 != '' && (inputs.build_release == true || inputs.build_release == 'true' || startsWith(github.ref, 'refs/tags/v'))
         run: |
-          if command -v gradle >/dev/null 2>&1; then
-            GRADLE_CMD="gradle"
-          elif [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            GRADLE_CMD="./gradlew"
-          else
-            echo "Neither gradle nor gradlew wrapper found" >&2
-            exit 1
-          fi
           echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
           export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
           "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
