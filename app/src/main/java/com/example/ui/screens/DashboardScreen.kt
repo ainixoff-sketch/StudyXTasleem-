@@ -321,11 +321,11 @@ fun DashboardScreen(
     val aiTutorTiles = listOf(
         DashboardTile(
             id = "dash_ai_tutor",
-            title = "AI Study Teacher",
-            subtitle = "Step-by-step Maths, Science & SST in $studyMedium",
-            badge = "GEMINI AI",
+            title = "Guruji AI Teacher",
+            subtitle = "Smart, trendy & funny — samjhaye har topic easily!",
+            badge = "SMART + FUN",
             icon = Icons.Default.AutoAwesome,
-            accent = MaterialTheme.colorScheme.primary,
+            accent = CyberGold,
             onClick = { onOpenAiTutor(0) }
         ),
         DashboardTile(
@@ -582,6 +582,47 @@ fun DashboardScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Surface(
+                    onClick = { onOpenAiTutor(0) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = CyberGold.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, CyberGold.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dash_guruji_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Open Guruji AI Teacher",
+                            tint = CyberGold,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Guruji AI Teacher • Ask Anything!",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = CyberGold
+                            )
+                            Text(
+                                text = "Smart, trendy & majakiya — tough se tough topic funny tarike se samjho.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        StatusPill("ASK NOW", NeonEmerald)
                     }
                 }
             }

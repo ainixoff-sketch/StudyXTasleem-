@@ -376,6 +376,7 @@ private fun TasleemWorkspace(
 
     val aiViewModel: AiTutorViewModel = viewModel()
     val aiExplainState by aiViewModel.explainState.collectAsStateWithLifecycle()
+    val aiChatMessages by aiViewModel.chatMessages.collectAsStateWithLifecycle()
     val aiQuizState by aiViewModel.quizState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -674,8 +675,10 @@ private fun TasleemWorkspace(
                                 selectedTab = aiTutorSubTab,
                                 onSelectTab = { aiTutorSubTab = it },
                                 explainState = aiExplainState,
+                                chatMessages = aiChatMessages,
                                 quizState = aiQuizState,
                                 onAskTutor = aiViewModel::askTutor,
+                                onClearChat = aiViewModel::clearChat,
                                 onGenerateQuiz = aiViewModel::generatePracticeQuiz,
                                 onSaveToNotes = viewModel::addNote,
                                 studyMedium = securitySettings.studyMedium,
