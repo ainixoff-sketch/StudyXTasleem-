@@ -96,6 +96,8 @@ import com.example.data.firebase.TasleemRepository
 import com.example.data.security.BiometricHelper
 import com.example.data.security.SecurityPreferences
 import com.example.data.security.SecuritySettings
+import com.example.data.update.AppUpdateCheckState
+import com.example.data.update.AppUpdateChecker
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AiTutorScreen
 import com.example.ui.screens.AuthScreen
@@ -399,6 +401,33 @@ private fun TasleemWorkspace(
     var requestedGameKey by rememberSaveable { mutableStateOf<String?>(null) }
     var aiPrefillSubject by rememberSaveable { mutableStateOf<String?>(null) }
     var aiPrefillPrompt by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val workspaceContext = LocalContext.current
+    val workspaceScope = rememberCoroutineScope()
+    var updateState by remember { mutableStateOf<AppUpdateCheckState>(AppUpdateCheckState.Idle) }
+    var updateBannerDismissed by rememberSaveable { mutableStateOf(false) }
+
+    fun refreshAppUpdate(manual: Boolean = false) {
+        workspaceScope.launch {
+            updateState = AppUpdateCheckState.Checking
+            AppUpdateChecker.checkForUpdate()
+                .onSuccess { info ->
+                    updateState = if (info.hasUpdate) {
+                        if (manual) updateBannerDismissed = false
+                        AppUpdateCheckState.UpdateAvailable(info)
+                    } else {
+                        AppUpdateCheckState.UpToDate(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+                    }
+                }
+                .onFailure { err ->
+                    updateState = AppUpdateCheckState.Error(err.localizedMessage ?: "Network unavailable")
+                }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshAppUpdate(manual = false)
+    }
 
     fun clearOverlays() {
         showVault = false
@@ -711,7 +740,10 @@ private fun TasleemWorkspace(
                                 },
                                 onLockAppNow = onLockAppNow,
                                 onSignOut = onSignOut,
-                                isOfflineMode = isOfflineMode
+                                isOfflineMode = isOfflineMode,
+                                updateState = updateState,
+                                onCheckForUpdate = { refreshAppUpdate(manual = true) },
+                                onDownloadUpdate = { url -> AppUpdateChecker.openUpdateDownload(workspaceContext, url) }
                             )
                             else -> when (selectedTab) {
                                 0 -> DashboardScreen(
@@ -798,7 +830,10 @@ private fun TasleemWorkspace(
                                         clearOverlays()
                                         aiTutorSubTab = sub
                                         showAiTutor = true
-                                    }
+                                    },
+                                    availableUpdate = if (updateBannerDismissed) null else (updateState as? AppUpdateCheckState.UpdateAvailable)?.info,
+                                    onDownloadUpdate = { url -> AppUpdateChecker.openUpdateDownload(workspaceContext, url) },
+                                    onDismissUpdate = { updateBannerDismissed = true }
                                 )
                                 1 -> StudyHubScreen(
                                     selectedTab = studySubTab,

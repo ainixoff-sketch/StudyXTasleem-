@@ -123,6 +123,12 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Cache debug signing keystore for seamless APK updates
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: debug-keystore-${{ runner.os }}-${{ github.repository }}-v1
+
       - name: Restore debug signing keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
@@ -218,7 +224,13 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          APP_VER_CODE=$((100 + GITHUB_RUN_NUMBER))
+          APP_VER_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          echo "APP_VERSION_CODE=$APP_VER_CODE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=$APP_VER_NAME" >> "$GITHUB_ENV"
           "$GRADLE_CMD" :app:assembleDebug \
+            -PappVersionCode="$APP_VER_CODE" \
+            -PappVersionName="$APP_VER_NAME" \
             --no-daemon \
             --no-configuration-cache \
             --console=plain \
@@ -226,19 +238,46 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
-      - name: Rename Debug APK for easy download
+      - name: Rename Debug APK & write version manifest
         run: |
           mkdir -p release-apks
           cp app/build/outputs/apk/debug/app-debug.apk release-apks/StudyXTasleem-debug.apk
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          cat > release-apks/version.json <<EOF
+          {
+            "versionCode": ${APP_VERSION_CODE},
+            "versionName": "${APP_VERSION_NAME}",
+            "commitSha": "${SHORT_SHA}",
+            "apkUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/StudyXTasleem-debug.apk",
+            "releasePageUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/latest"
+          }
+          EOF
+          cat release-apks/version.json
           ls -lh release-apks/StudyXTasleem-debug.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: StudyXTasleem-Debug-APK
-          path: release-apks/StudyXTasleem-debug.apk
+          path: |
+            release-apks/StudyXTasleem-debug.apk
+            release-apks/version.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Rolling Latest Auto-Update Release
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: StudyXTasleem Latest Auto-Build (v${{ env.APP_VERSION_NAME }})
+          body: |
+            Automatic Debug APK build from commit `${{ github.sha }}` (versionCode `${{ env.APP_VERSION_CODE }}`).
+            Direct APK download: `StudyXTasleem-debug.apk`
+          make_latest: true
+          files: |
+            release-apks/StudyXTasleem-debug.apk
+            release-apks/version.json
 
       - name: Build Signed Release APK & AAB (if secrets configured)
         env:
@@ -250,6 +289,8 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
           export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
           "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            -PappVersionName="$APP_VER_NAME" \
             --no-daemon \
             --no-configuration-cache \
             --console=plain \
@@ -280,3 +321,4 @@ jobs:
           files: |
             release-apks/StudyXTasleem-*.apk
             release-apks/StudyXTasleem-*.aab
+            release-apks/version.json

@@ -94,6 +94,9 @@ import com.example.data.model.StudentProgress
 import com.example.data.model.StudyNote
 import com.example.data.model.StudyTask
 import com.example.data.model.TestResult
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SystemUpdate
+import com.example.data.update.AppUpdateInfo
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyberGold
@@ -143,7 +146,10 @@ fun DashboardScreen(
     onOpenTool: (Int) -> Unit,
     onOpenGame: (String?) -> Unit,
     onOpenVault: () -> Unit,
-    onOpenAiTutor: (Int) -> Unit = {}
+    onOpenAiTutor: (Int) -> Unit = {},
+    availableUpdate: AppUpdateInfo? = null,
+    onDownloadUpdate: (String) -> Unit = {},
+    onDismissUpdate: () -> Unit = {}
 ) {
     val notesCount = (notesState as? UiState.Success)?.data?.size ?: 0
     val pendingTasks = (tasksState as? UiState.Success)?.data?.count { !it.completed } ?: 0
@@ -516,6 +522,68 @@ fun DashboardScreen(
                     onResumeStudy = { onOpenClass9Ncert(0) },
                     onOpenSecurityVault = onOpenVault
                 )
+            }
+
+            if (availableUpdate != null && availableUpdate.hasUpdate) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = NeonEmerald.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, NeonEmerald.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = "App update available",
+                                tint = NeonEmerald,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "New APK Update Ready (v${availableUpdate.versionName})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NeonEmerald
+                                )
+                                Text(
+                                    text = "Tap Download to get latest AI Studio / GitHub changes on your phone.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = { onDownloadUpdate(availableUpdate.apkUrl) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NeonEmerald,
+                                    contentColor = Color(0xFF002114)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dash_download_update_btn")
+                            ) {
+                                Text("Update", fontWeight = FontWeight.Bold)
+                            }
+                            IconButton(
+                                onClick = onDismissUpdate,
+                                modifier = Modifier.testTag("dash_dismiss_update_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Dismiss update banner",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Section: Khare Class 9 Separate Subject Sections

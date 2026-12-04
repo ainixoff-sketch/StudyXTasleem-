@@ -50,6 +50,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.SystemUpdate
+import com.example.BuildConfig
 import com.example.data.model.CourseClass
 import com.example.data.model.Flashcard
 import com.example.data.model.GameScore
@@ -57,6 +60,8 @@ import com.example.data.model.StudentProgress
 import com.example.data.model.StudyNote
 import com.example.data.model.StudyTask
 import com.example.data.security.SecuritySettings
+import com.example.data.update.AppUpdateCheckState
+import com.example.data.update.AppUpdateChecker
 import com.example.notifications.StudyReminderScheduler
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
@@ -87,7 +92,10 @@ fun VaultScreen(
     onOpenAdminPanel: () -> Unit = {},
     onLockAppNow: () -> Unit,
     onSignOut: () -> Unit,
-    isOfflineMode: Boolean = false
+    isOfflineMode: Boolean = false,
+    updateState: AppUpdateCheckState = AppUpdateCheckState.Idle,
+    onCheckForUpdate: () -> Unit = {},
+    onDownloadUpdate: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val notesCount = (notesState as? UiState.Success)?.data?.size ?: 0
@@ -265,6 +273,68 @@ fun VaultScreen(
                     Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Open Admin Panel")
+                }
+            }
+        }
+
+        item {
+            TasleemGlassCard(accentColor = ElectricCyan) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = ElectricCyan)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "APK Auto-Update Sync",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ElectricCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Installed: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                val statusLabel = when (updateState) {
+                    AppUpdateCheckState.Idle -> "Push changes to GitHub to auto-build the latest APK."
+                    AppUpdateCheckState.Checking -> "Checking GitHub latest APK release..."
+                    is AppUpdateCheckState.UpToDate -> "You are on the latest release (v${updateState.currentVersionName})."
+                    is AppUpdateCheckState.UpdateAvailable -> "New update ready: v${updateState.info.versionName} (Build ${updateState.info.versionCode})"
+                    is AppUpdateCheckState.Error -> "Could not check now (${updateState.message})."
+                }
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (updateState is AppUpdateCheckState.UpdateAvailable) NeonEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onCheckForUpdate,
+                        enabled = updateState !is AppUpdateCheckState.Checking,
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("vault_check_update_btn")
+                    ) {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (updateState is AppUpdateCheckState.Checking) "Checking..." else "Check Update")
+                    }
+                    val targetUrl = (updateState as? AppUpdateCheckState.UpdateAvailable)?.info?.apkUrl
+                        ?: AppUpdateChecker.DEFAULT_APK_URL
+                    Button(
+                        onClick = { onDownloadUpdate(targetUrl) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonEmerald,
+                            contentColor = Color(0xFF002114)
+                        ),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("vault_download_update_btn")
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Download APK", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
