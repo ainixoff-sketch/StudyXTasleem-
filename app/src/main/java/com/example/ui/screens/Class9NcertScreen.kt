@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkAdd
@@ -526,7 +526,7 @@ fun Class9NcertScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Assignment, contentDescription = null, tint = activeAccent)
+                                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = activeAccent)
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = if (showAllPapers) "All 2026–27 Sample Papers" else "$khareTitle Sample Papers",

@@ -26,11 +26,13 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -197,7 +199,11 @@ fun AuthScreen(
             }
 
             GoogleSignInButton(
-                onAuthSuccess = onAuthSuccess,
+                onAttemptStart = { errorMsg = null },
+                onAuthSuccess = {
+                    errorMsg = null
+                    onAuthSuccess()
+                },
                 onAuthError = { errorMsg = it }
             )
 
@@ -223,6 +229,28 @@ fun AuthScreen(
                     Text(
                         text = "Continue Offline (Study, Calculators & Games)",
                         fontWeight = FontWeight.Bold
+                    )
+                }
+            } else if (errorMsg != null) {
+                OutlinedButton(
+                    onClick = onContinueOffline,
+                    border = BorderStroke(1.dp, NeonEmerald.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonEmerald),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("continue_offline_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Continue Offline for Now",
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

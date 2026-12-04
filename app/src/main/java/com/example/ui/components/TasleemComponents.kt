@@ -127,7 +127,8 @@ fun StatusPill(
 fun GoogleSignInButton(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAttemptStart: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -136,6 +137,7 @@ fun GoogleSignInButton(
 
     Button(
         onClick = {
+            onAttemptStart()
             isLoading = true
             onGoogleSignInClicked(
                 context = context,

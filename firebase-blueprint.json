@@ -224,8 +224,8 @@
         "recentChapterIds": { "type": "array", "description": "Recently studied chapter IDs" },
         "downloadedChapterIds": { "type": "array", "description": "Offline cached chapter IDs" },
         "weeklyStudyMinutes": { "type": "array", "description": "7-element Mon-Sun study minutes array" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
       },
       "required": ["userId", "studyMedium", "dailyGoalMinutes", "streakDays", "lastStudyDay", "examDateEpochDay", "completedChapterIds", "bookmarkedQuestionIds", "recentChapterIds", "downloadedChapterIds", "weeklyStudyMinutes", "createdAt", "updatedAt"]
     },
@@ -237,14 +237,14 @@
         "userId": { "type": "string", "description": "Owner UID matching request.auth.uid" },
         "testTitle": { "type": "string", "description": "Title of test taken" },
         "subjectName": { "type": "string", "description": "Subject or Full Syllabus" },
-        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "Mixed"] },
-        "totalQuestions": { "type": "integer" },
-        "correctCount": { "type": "integer" },
-        "scorePercent": { "type": "integer" },
-        "timeSpentSeconds": { "type": "integer" },
-        "weakTopics": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "Mixed"], "description": "Selected test difficulty level" },
+        "totalQuestions": { "type": "integer", "description": "Total number of questions in the attempt (1..200)" },
+        "correctCount": { "type": "integer", "description": "Number of correctly answered questions (0..totalQuestions)" },
+        "scorePercent": { "type": "integer", "description": "Percentage score achieved (0..100)" },
+        "timeSpentSeconds": { "type": "integer", "description": "Total elapsed test time in seconds (0..36000)" },
+        "weakTopics": { "type": "array", "description": "List of weak chapter/topic names identified from missed questions" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
       },
       "required": ["userId", "testTitle", "subjectName", "difficulty", "totalQuestions", "correctCount", "scorePercent", "timeSpentSeconds", "weakTopics", "createdAt", "updatedAt"]
     },
@@ -254,16 +254,16 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Owner UID matching request.auth.uid" },
-        "itemType": { "type": "string", "enum": ["SUBJECT", "CHAPTER", "QA", "SAMPLE_PAPER", "MCQ", "SYLLABUS", "NOTE_MATERIAL", "PDF"] },
-        "subjectId": { "type": "string" },
-        "title": { "type": "string" },
-        "subtitle": { "type": "string" },
-        "body": { "type": "string" },
-        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
-        "medium": { "type": "string", "enum": ["English", "Hindi", "Both"] },
-        "localPdfPath": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "itemType": { "type": "string", "enum": ["SUBJECT", "CHAPTER", "QA", "SAMPLE_PAPER", "MCQ", "SYLLABUS", "NOTE_MATERIAL", "PDF"], "description": "Category of admin-managed study item" },
+        "subjectId": { "type": "string", "description": "Target subject identifier such as c9_math" },
+        "title": { "type": "string", "description": "Display title of the custom content item" },
+        "subtitle": { "type": "string", "description": "Optional short subtitle or chapter reference" },
+        "body": { "type": "string", "description": "Main study content, explanation, or question text" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"], "description": "Difficulty tag for the content item" },
+        "medium": { "type": "string", "enum": ["English", "Hindi", "Both"], "description": "Supported syllabus language medium" },
+        "localPdfPath": { "type": "string", "description": "Optional app-private local PDF file path or empty string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
       },
       "required": ["userId", "itemType", "subjectId", "title", "subtitle", "body", "difficulty", "medium", "localPdfPath", "createdAt", "updatedAt"]
     }

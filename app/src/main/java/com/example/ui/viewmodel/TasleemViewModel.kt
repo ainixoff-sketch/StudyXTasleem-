@@ -56,7 +56,7 @@ class TasleemViewModel(
         StudentProgress(
             id = "class9_profile",
             userId = currentUserId,
-            examDateEpochDay = java.time.LocalDate.now().plusDays(75).toEpochDay()
+            examDateEpochDay = com.example.util.DateCompat.epochDayPlusDays(75)
         )
     )
 
@@ -492,7 +492,7 @@ class TasleemViewModel(
             StudentProgress(
                 id = "class9_profile",
                 userId = currentUserId,
-                examDateEpochDay = java.time.LocalDate.now().plusDays(75).toEpochDay()
+                examDateEpochDay = com.example.util.DateCompat.epochDayPlusDays(75)
             )
         )
 
@@ -776,14 +776,13 @@ class TasleemViewModel(
         base: StudentProgress,
         addedMinutes: Int
     ): StudentProgress {
-        val today = java.time.LocalDate.now()
-        val todayEpoch = today.toEpochDay()
+        val todayEpoch = com.example.util.DateCompat.todayEpochDay()
         val nextStreak = when {
             base.lastStudyDay == todayEpoch -> base.streakDays.coerceAtLeast(1)
             base.lastStudyDay == todayEpoch - 1L -> (base.streakDays + 1).coerceAtLeast(1)
             else -> 1
         }
-        val dayIdx = (today.dayOfWeek.value - 1).coerceIn(0, 6)
+        val dayIdx = com.example.util.DateCompat.todayDayOfWeekIndex()
         val weekly = if (base.weeklyStudyMinutes.size == 7) {
             base.weeklyStudyMinutes.toMutableList()
         } else {

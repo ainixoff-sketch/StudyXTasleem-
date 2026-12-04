@@ -11,7 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
+import com.example.util.DateCompat
 
 private val Context.tasleemDataStore: DataStore<Preferences> by preferencesDataStore(name = "tasleem_security_prefs")
 
@@ -25,7 +25,7 @@ data class SecuritySettings(
     val reminderHour: Int = 18,
     val reminderMinute: Int = 0,
     val dailyGoalMinutes: Int = 45,
-    val examTargetEpochDay: Long = LocalDate.now().plusDays(75).toEpochDay()
+    val examTargetEpochDay: Long = DateCompat.epochDayPlusDays(75)
 )
 
 class SecurityPreferences(private val context: Context) {
@@ -49,7 +49,7 @@ class SecurityPreferences(private val context: Context) {
     }
 
     val settingsFlow: Flow<SecuritySettings> = context.tasleemDataStore.data.map { prefs ->
-        val defaultExamDay = LocalDate.now().plusDays(75).toEpochDay()
+        val defaultExamDay = DateCompat.epochDayPlusDays(75)
         SecuritySettings(
             biometricLockEnabled = prefs[KEY_BIOMETRIC_LOCK] ?: true,
             restrictedGamesLockEnabled = prefs[KEY_RESTRICTED_GAMES] ?: false,

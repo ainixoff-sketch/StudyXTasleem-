@@ -27,8 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
@@ -54,7 +55,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,7 +105,7 @@ import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.TasleemTheme
 import com.example.ui.viewmodel.UiState
-import java.time.LocalDate
+import com.example.util.DateCompat
 
 data class DashboardTile(
     val id: String,
@@ -164,14 +164,14 @@ fun DashboardScreen(
     val completedCount = progress.completedChapterIds.size
     val masteryPercent = ((completedCount * 100) / allChaptersCount).coerceIn(0, 100)
 
-    val todayDate = LocalDate.now()
+    val todayEpoch = DateCompat.todayEpochDay()
     val targetExamDay = if (progress.examDateEpochDay > 0L) {
         progress.examDateEpochDay
     } else {
-        todayDate.plusDays(75).toEpochDay()
+        todayEpoch + 75L
     }
-    val examDaysLeft = (targetExamDay - todayDate.toEpochDay()).coerceAtLeast(0L)
-    val todayIdx = (todayDate.dayOfWeek.value - 1).coerceIn(0, 6)
+    val examDaysLeft = (targetExamDay - todayEpoch).coerceAtLeast(0L)
+    val todayIdx = DateCompat.todayDayOfWeekIndex()
     val todayStudyMins = progress.weeklyStudyMinutes.getOrElse(todayIdx) { 0 }
 
     val recentChapters = progress.recentChapterIds.mapNotNull { chId ->
@@ -276,7 +276,7 @@ fun DashboardScreen(
             title = "9th Sample Papers",
             subtitle = "CBSE, Half-Yearly, Annual, PYQ & PDF",
             badge = "PAPERS",
-            icon = Icons.Default.Assignment,
+            icon = Icons.AutoMirrored.Filled.Assignment,
             accent = NeonEmerald,
             onClick = { onOpenClass9Ncert(1) }
         ),
@@ -294,7 +294,7 @@ fun DashboardScreen(
             title = "Progress Tracker",
             subtitle = "$masteryPercent% syllabus • ${progress.streakDays}d streak",
             badge = "ANALYTICS",
-            icon = Icons.Default.TrendingUp,
+            icon = Icons.AutoMirrored.Filled.TrendingUp,
             accent = CyberGold,
             onClick = onOpenProgressTracker
         ),

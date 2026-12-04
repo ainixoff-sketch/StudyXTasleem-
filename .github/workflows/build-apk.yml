@@ -290,7 +290,7 @@ jobs:
           export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
           "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
             -PappVersionCode="$APP_VERSION_CODE" \
-            -PappVersionName="$APP_VER_NAME" \
+            -PappVersionName="$APP_VERSION_NAME" \
             --no-daemon \
             --no-configuration-cache \
             --console=plain \

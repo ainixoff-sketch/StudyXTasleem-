@@ -18,10 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,7 +50,7 @@ import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonViolet
 import com.example.ui.viewmodel.UiState
-import java.time.LocalDate
+import com.example.util.DateCompat
 
 @Composable
 fun ProgressTrackerScreen(
@@ -70,9 +70,9 @@ fun ProgressTrackerScreen(
     val results = (testResultsState as? UiState.Success)?.data.orEmpty()
     val avgTestScore = if (results.isEmpty()) 0 else results.sumOf { it.scorePercent } / results.size
 
-    val todayEpoch = LocalDate.now().toEpochDay()
+    val todayEpoch = DateCompat.todayEpochDay()
     val daysLeft = (progress.examDateEpochDay - todayEpoch).coerceAtLeast(0L)
-    val todayIdx = (LocalDate.now().dayOfWeek.value - 1).coerceIn(0, 6)
+    val todayIdx = DateCompat.todayDayOfWeekIndex()
     val todayMins = progress.weeklyStudyMinutes.getOrElse(todayIdx) { 0 }
 
     LazyColumn(
@@ -187,7 +187,7 @@ fun ProgressTrackerScreen(
 
             TasleemGlassCard(accentColor = NeonViolet) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.TrendingUp, contentDescription = null, tint = NeonViolet)
+                    Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, tint = NeonViolet)
                     Spacer(Modifier.width(8.dp))
                     Text("Subject-Wise Breakdown", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = NeonViolet)
                 }

@@ -28,8 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HistoryEdu
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Public
@@ -585,7 +585,7 @@ fun LazyListScope.khareBookPdfItems(
                     .heightIn(min = 48.dp)
                     .testTag("khare_official_ncert_btn")
             ) {
-                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Official NCERT eBook PDF Portal (ncert.nic.in)")
             }
@@ -663,7 +663,7 @@ fun LazyListScope.khareBookPdfItems(
         items(subjectPapers, key = { "pdf_paper_${it.id}" }) { paper ->
             TasleemGlassCard(accentColor = CyberGold) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Assignment, contentDescription = null, tint = CyberGold, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = CyberGold, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(paper.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 }

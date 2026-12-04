@@ -9,6 +9,7 @@ import com.example.data.model.GameScore
 import com.example.data.model.StudyNote
 import com.example.data.model.StudyTask
 import com.example.data.model.TaskPriority
+import com.example.util.DateCompat
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -572,7 +573,7 @@ class TasleemRepository(
                     ) ?: com.example.data.model.StudentProgress(
                         id = PROGRESS_DOC_ID,
                         userId = safeUserId,
-                        examDateEpochDay = java.time.LocalDate.now().plusDays(75).toEpochDay()
+                        examDateEpochDay = DateCompat.epochDayPlusDays(75)
                     )
                 }
                 .catch { error ->
