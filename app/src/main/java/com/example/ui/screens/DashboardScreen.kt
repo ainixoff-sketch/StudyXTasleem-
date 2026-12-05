@@ -494,33 +494,25 @@ fun DashboardScreen(
             else -> 2
         }
 
+        val isDark = MaterialTheme.colorScheme.background.red < 0.2f
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("dashboard_grid"),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Hero Command Banner
+            // Mockup Hero Banner with 3D stacked books & graduation cap
             item(span = { GridItemSpan(maxLineSpan) }) {
-                DashboardHeroCard(
-                    scholarName = userName?.ifBlank { "Class 9 Scholar" } ?: "Class 9 Scholar",
+                MockupHeroBannerCard(
+                    scholarName = userName?.ifBlank { "Tasleem" } ?: "Tasleem",
                     studyMedium = studyMedium,
                     streakDays = progress.streakDays.coerceAtLeast(1),
-                    examDaysLeft = examDaysLeft,
-                    masteryPercent = masteryPercent,
-                    todayMinutes = todayStudyMins,
-                    dailyGoalMinutes = dailyGoalMinutes,
-                    focusMinutes = totalFocusMinutes,
-                    arenaXp = totalXp,
-                    recentChapters = recentChapters,
-                    onToggleMedium = onToggleMedium,
-                    onOpenProgressTracker = onOpenProgressTracker,
-                    onOpenChapterFromRecent = onOpenChapterFromRecent,
-                    onResumeStudy = { onOpenClass9Ncert(0) },
-                    onOpenSecurityVault = onOpenVault
+                    onLetsStart = { onOpenClass9Ncert(0) },
+                    onToggleMedium = onToggleMedium
                 )
             }
 
@@ -586,45 +578,43 @@ fun DashboardScreen(
                 }
             }
 
+            // Quick Access 4 Pastel Cards (matching mockup)
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Surface(
-                    onClick = { onOpenAiTutor(0) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = CyberGold.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, CyberGold.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("dash_guruji_banner")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Open Guruji AI Teacher",
-                            tint = CyberGold,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Guruji AI Teacher • Ask Anything!",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = CyberGold
-                            )
-                            Text(
-                                text = "Smart, trendy & majakiya — tough se tough topic funny tarike se samjho.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        StatusPill("ASK NOW", NeonEmerald)
-                    }
-                }
+                MockupQuickAccessSection(
+                    isDark = isDark,
+                    onSeeAll = onOpenStudyClasses,
+                    onStudyNotes = onOpenStudyNotes,
+                    onVideoClasses = onOpenClassManager,
+                    onMcqQuiz = onOpenOnlineTests,
+                    onExamPrep = { onOpenClass9Ncert(1) }
+                )
+            }
+
+            // Your Study Progress Circular Ring Card (matching mockup)
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MockupStudyProgressCard(
+                    masteryPercent = masteryPercent,
+                    onViewDetails = onOpenProgressTracker
+                )
+            }
+
+            // Useful Features 4 Mini Cards (matching mockup)
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MockupUsefulFeaturesSection(
+                    isDark = isDark,
+                    onMore = { onOpenTool(0) },
+                    onNotesPdf = { onOpenClass9Ncert(0) },
+                    onStudyPlan = { onOpenTool(1) },
+                    onCalculator = { onOpenCalculator(0) },
+                    onTipsTricksAi = { onOpenAiTutor(0) }
+                )
+            }
+
+            // Online Guruji AI Teacher App-Logo Banner
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                GurujiAiLogoBannerCard(
+                    onOpenAi = { onOpenAiTutor(0) }
+                )
             }
 
             // Section: Khare Class 9 Separate Subject Sections

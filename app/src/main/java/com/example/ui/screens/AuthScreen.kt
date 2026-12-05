@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,13 +27,13 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,12 +58,14 @@ import com.example.data.auth.isFirebaseConfigured
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
+import com.example.ui.theme.BrandPurple
+import com.example.ui.theme.BrandPurpleBright
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyberGold
-import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.HeaderNavyEnd
+import com.example.ui.theme.HeaderNavyStart
+import com.example.ui.theme.HeroYellow
 import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianSurface
 
 @Composable
 fun AuthScreen(
@@ -77,7 +80,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ObsidianBg, ObsidianSurface)))
+            .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -86,36 +89,45 @@ fun AuthScreen(
                 .widthIn(max = 500.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatusPill(text = "UNLOCKED • CLOUD SYNC", color = NeonEmerald)
-                IconButton(
-                    onClick = onLockApp,
-                    modifier = Modifier.testTag("auth_relock_button")
+                StatusPill(
+                    text = if (firebaseConfigured) "CLOUD SYNC READY" else "OFFLINE STUDY BUILD",
+                    color = if (firebaseConfigured) NeonEmerald else CyberGold
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = "Lock Tasleem",
-                        tint = ElectricCyan
-                    )
+                    IconButton(
+                        onClick = onLockApp,
+                        modifier = Modifier.testTag("auth_relock_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Lock Tasleem",
+                            tint = BrandPurple
+                        )
+                    }
                 }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(170.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(176.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Brush.horizontalGradient(listOf(HeaderNavyStart, HeaderNavyEnd)))
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.tasleem_hero_banner_1795965312448),
-                    contentDescription = "Tasleem futuristic workspace banner",
+                    painter = painterResource(id = R.drawable.img_study_hero_banner_1796478405676),
+                    contentDescription = "StudyXTasleem study workspace banner",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -124,7 +136,11 @@ fun AuthScreen(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(ObsidianBg.copy(alpha = 0.88f), Color.Transparent)
+                                listOf(
+                                    HeaderNavyStart.copy(alpha = 0.90f),
+                                    HeaderNavyEnd.copy(alpha = 0.55f),
+                                    Color.Transparent
+                                )
                             )
                         )
                         .padding(18.dp),
@@ -137,36 +153,43 @@ fun AuthScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(64.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                         )
                         Spacer(Modifier.width(14.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = stringResource(R.string.auth_title),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
                             )
                             Text(
-                                text = "Your Study Partner • Class 6 to 12 NCERT",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ElectricCyan
+                                text = "Study Smart • Grow Smart",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = HeroYellow
+                            )
+                            Text(
+                                text = "Class 6–12 NCERT + Guruji AI Teacher",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                         }
                     }
                 }
             }
 
-            TasleemGlassCard(accentColor = ElectricCyan) {
+            TasleemGlassCard(accentColor = BrandPurple) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = stringResource(R.string.auth_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FeatureRow(Icons.Default.AutoAwesome, "Class 6–12 & Competitive Study Modules + Quizzes", ElectricCyan)
-                    FeatureRow(Icons.Default.Calculate, "Scientific Evaluator, GPA, Unit & Equation Solvers", NeonEmerald)
+                    FeatureRow(Icons.Default.AutoAwesome, "Guruji Online AI Teacher + Smart App Manager", BrandPurpleBright)
+                    FeatureRow(Icons.Default.Calculate, "NCERT Notes, Tests, Scientific Calculator & Solvers", NeonEmerald)
                     FeatureRow(Icons.Default.CloudDone, "Cloud Notes, Flashcards & Study Planner Sync", CyberGold)
-                    FeatureRow(Icons.Default.SportsEsports, "4 Pro Arcade & Brain Games with High Scores", ElectricCyan)
+                    FeatureRow(Icons.Default.SportsEsports, "4 Pro Arcade & Brain Games with High Scores", BrandPurple)
                 }
             }
 
@@ -174,13 +197,13 @@ fun AuthScreen(
                 TasleemGlassCard(accentColor = CyberGold) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Offline APK Build (Firebase Not Bundled)",
+                            text = "Offline APK Build (google-services.json Not Bundled)",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = CyberGold
                         )
                         Text(
-                            text = "GitHub APK builds omit google-services.json unless GOOGLE_SERVICES_JSON_BASE64 is set in GitHub Secrets. Use Offline Study Mode below for NCERT books, tests, calculators & games.",
+                            text = "Is APK me google-services.json include nahi hai (GitHub auto-removes secrets). Google Sign-In & Online AI ke liye AI Studio APK use karein ya GitHub Secrets me GOOGLE_SERVICES_JSON_BASE64 + DEBUG_KEYSTORE_BASE64 add karein. Abhi padhai shuru karne ke liye niche Offline button dabayein.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -198,26 +221,17 @@ fun AuthScreen(
                 }
             }
 
-            GoogleSignInButton(
-                onAttemptStart = { errorMsg = null },
-                onAuthSuccess = {
-                    errorMsg = null
-                    onAuthSuccess()
-                },
-                onAuthError = { errorMsg = it }
-            )
-
             if (!firebaseConfigured) {
                 Button(
                     onClick = onContinueOffline,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = NeonEmerald,
-                        contentColor = Color(0xFF002114)
+                        containerColor = BrandPurple,
+                        contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(54.dp)
                         .testTag("continue_offline_button")
                 ) {
                     Icon(
@@ -227,15 +241,26 @@ fun AuthScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Continue Offline (Study, Calculators & Games)",
+                        text = "Continue Offline (Start Studying)",
                         fontWeight = FontWeight.Bold
                     )
                 }
-            } else if (errorMsg != null) {
+            }
+
+            GoogleSignInButton(
+                onAttemptStart = { errorMsg = null },
+                onAuthSuccess = {
+                    errorMsg = null
+                    onAuthSuccess()
+                },
+                onAuthError = { errorMsg = it }
+            )
+
+            if (firebaseConfigured && errorMsg != null) {
                 OutlinedButton(
                     onClick = onContinueOffline,
-                    border = BorderStroke(1.dp, NeonEmerald.copy(alpha = 0.7f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonEmerald),
+                    border = BorderStroke(1.dp, BrandPurple.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandPurple),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()

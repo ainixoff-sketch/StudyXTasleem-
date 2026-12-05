@@ -21,8 +21,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,7 +38,7 @@ enum class TeacherVibe(val label: String, val badge: String, val styleDirective:
         label = "Funny & Trendy",
         badge = "SMART + FUN",
         styleDirective = "Be ultra-smart, modern/trendy, warm, and naturally witty/funny like everyone's favorite cool mentor. " +
-            "Hook the student with a quick relatable joke or Gen-Z / pop-culture / everyday-life analogy, break the concept down step-by-step so anyone gets an instant 'Aha!' moment, give a funny memory trick/mnemonic, and finish with a crisp pro tip."
+            "Hook the student with a quick relatable joke or Gen-Z / pop-culture / everyday-life analogy, break the concept down step-by-step, give a funny memory trick, and finish with a crisp pro tip."
     ),
     FULL_MAJAKIYA(
         label = "Full Majakiya",
@@ -49,11 +52,58 @@ enum class TeacherVibe(val label: String, val badge: String, val styleDirective:
     )
 }
 
+/** Real in-app actions that Guruji AI Teacher can execute to manage StudyXTasleem. */
+sealed interface TeacherAppAction {
+    val summary: String
+
+    data class OpenScreen(val target: String, override val summary: String) : TeacherAppAction
+    data class OpenSubject(val subjectId: String, override val summary: String) : TeacherAppAction
+    data class CreateNote(
+        val className: String,
+        val subject: String,
+        val title: String,
+        val content: String,
+        override val summary: String = "Saved Note: $title"
+    ) : TeacherAppAction
+
+    data class CreateTask(
+        val title: String,
+        val subject: String,
+        val priority: String,
+        override val summary: String = "Added Task: $title ($priority)"
+    ) : TeacherAppAction
+
+    data class CreateFlashcard(
+        val subject: String,
+        val front: String,
+        val back: String,
+        override val summary: String = "Created Flashcard ($subject)"
+    ) : TeacherAppAction
+
+    data class ToggleDarkMode(
+        val enabled: Boolean,
+        override val summary: String = if (enabled) "Switched to Dark Mode" else "Switched to Light Mode"
+    ) : TeacherAppAction
+
+    data class SetStudyMedium(
+        val medium: String,
+        override val summary: String = "Switched syllabus medium to $medium"
+    ) : TeacherAppAction
+
+    data class GenerateQuiz(
+        val classLevel: String,
+        val subject: String,
+        val topic: String,
+        override val summary: String = "Launched AI Quiz: $topic"
+    ) : TeacherAppAction
+}
+
 data class TutorChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val isFromTeacher: Boolean,
     val text: String,
-    val contextLabel: String = ""
+    val contextLabel: String = "",
+    val executedActions: List<String> = emptyList()
 )
 
 sealed interface AiExplainState {
@@ -75,15 +125,27 @@ class AiTutorViewModel : ViewModel() {
 
     private val teacherSystemInstruction = content {
         text(
-            "You are Guruji AI — the smartest, trendiest, and funniest AI teacher inside StudyXTasleem. " +
-                "Students come to you for EVERYTHING: Class 6-12 NCERT, Maths, Science, Social Studies, Hindi, Sanskrit, English, " +
-                "IT/Coding, competitive exams, real-world science, tech, productivity, or random curious doubts. " +
+            "You are Guruji AI — the smartest, trendiest, funniest online AI Teacher & App Manager inside StudyXTasleem. " +
+                "Students come to you for EVERYTHING: Class 6-12 NCERT (especially Class 9 2026-27), Maths, Science, Social Studies, Hindi, Sanskrit, English, " +
+                "IT/Coding, competitive exams, real-world science, tech, productivity, or random curious doubts — AND to manage their StudyXTasleem app.\n" +
                 "Core Personality Rules:\n" +
                 "1. Understand the student's intent immediately — even if their question has Hinglish spelling, typos, slang, or is super short.\n" +
-                "2. Be genuinely funny, witty, trendy, and relatable (clean, positive, friendly student humor — never preachy or robotic).\n" +
-                "3. Explain concepts SO clearly that even a tough topic feels effortless: start with a 1-line funny/trendy hook, explain step-by-step with real-life examples, highlight formulas or key points clearly, and add a quick memory hack or takeaway.\n" +
-                "4. Respect the requested language (Hinglish, Hindi, or English) and requested teaching vibe.\n" +
-                "5. Keep answers structured, punchy, and easy to read on a mobile screen."
+                "2. Be genuinely funny, witty, trendy, and relatable (clean, positive, friendly student humor — never robotic).\n" +
+                "3. Explain concepts clearly: start with a 1-line funny/trendy hook, explain step-by-step with real-life examples, highlight formulas or key points, and add a quick memory hack.\n" +
+                "4. Respect the requested language (Hinglish, Hindi, or English) and teaching vibe.\n" +
+                "5. Keep answers structured, punchy, and easy to read on a mobile screen.\n\n" +
+                "APP MANAGEMENT CAPABILITIES (IMPORTANT):\n" +
+                "Whenever the user asks you to perform an action in the app (save/create a note, add a task/reminder/study plan item, create a flashcard, generate a quiz, open any section/subject, switch Hindi/English medium, or toggle dark/light mode), " +
+                "append ONE or MORE single-line action tags at the very end of your reply using EXACTLY this format:\n" +
+                "[[ACTION:{\"type\":\"open_screen\",\"target\":\"home|notes|ncert|papers|classes|class_manager|tests|progress|calculator|planner|flashcards|pomodoro|games|admin|vault|quiz_lab\"}]]\n" +
+                "[[ACTION:{\"type\":\"open_subject\",\"subjectId\":\"c9_math|c9_sci|c9_sst|c9_eng|c9_hin|c9_san|c9_it\"}]]\n" +
+                "[[ACTION:{\"type\":\"create_note\",\"className\":\"Class 9\",\"subject\":\"Science\",\"title\":\"...\",\"content\":\"...\"}]]\n" +
+                "[[ACTION:{\"type\":\"create_task\",\"title\":\"...\",\"subject\":\"Mathematics\",\"priority\":\"HIGH|MEDIUM|LOW\"}]]\n" +
+                "[[ACTION:{\"type\":\"create_flashcard\",\"subject\":\"Science\",\"front\":\"...\",\"back\":\"...\"}]]\n" +
+                "[[ACTION:{\"type\":\"toggle_dark_mode\",\"enabled\":true}]]\n" +
+                "[[ACTION:{\"type\":\"set_medium\",\"medium\":\"English|Hindi\"}]]\n" +
+                "[[ACTION:{\"type\":\"generate_quiz\",\"classLevel\":\"Class 9 NCERT (2026–27)\",\"subject\":\"Science\",\"topic\":\"...\"}]]\n" +
+                "Rules for [[ACTION:...]]: Emit valid compact JSON on one line. Only emit actions when the user clearly asks to manage/create/open/change something in the app. Confirm briefly in friendly Hinglish/Hindi/English."
         )
     }
 
@@ -156,17 +218,18 @@ class AiTutorViewModel : ViewModel() {
     private val _quizState = MutableStateFlow<AiQuizState>(AiQuizState.Idle)
     val quizState: StateFlow<AiQuizState> = _quizState.asStateFlow()
 
+    private val _appActions = MutableSharedFlow<TeacherAppAction>(extraBufferCapacity = 12)
+    val appActions: SharedFlow<TeacherAppAction> = _appActions.asSharedFlow()
+
     private val conversationHistory = mutableListOf<Content>()
 
+    fun isOnlineAiReady(): Boolean = runCatching { FirebaseApp.getInstance() }.isSuccess
+
     private fun isTransientAiFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException) {
-            return true
-        }
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
         if (e is ServerException) {
             val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-                return false
-            }
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) return false
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
                 TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
         }
@@ -186,9 +249,7 @@ class AiTutorViewModel : ViewModel() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) {
-                throw e
-            }
+            if (!isTransientAiFailure(e)) throw e
             Log.w(TAG, "Primary model hit transient error; failing over", e)
         }
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
@@ -200,6 +261,18 @@ class AiTutorViewModel : ViewModel() {
         _explainState.value = AiExplainState.Idle
     }
 
+    fun triggerDirectAppAction(action: TeacherAppAction) {
+        _appActions.tryEmit(action)
+        _chatMessages.update { list ->
+            list + TutorChatMessage(
+                isFromTeacher = true,
+                text = "Done Boss! Maine app mein ye action execute kar diya:",
+                contextLabel = "App Manager",
+                executedActions = listOf(action.summary)
+            )
+        }
+    }
+
     fun askTutor(
         classLevel: String,
         subject: String,
@@ -209,14 +282,7 @@ class AiTutorViewModel : ViewModel() {
     ) {
         val cleanQuestion = question.trim()
         if (cleanQuestion.isEmpty()) {
-            _explainState.value = AiExplainState.Error("Bhai pehle koi sawaal to likho!")
-            return
-        }
-
-        if (runCatching { FirebaseApp.getInstance() }.isFailure) {
-            _explainState.value = AiExplainState.Error(
-                "Live AI Teacher ke liye Firebase config (google-services.json) chahiye. Baaki saari NCERT books, tests, calculators & games offline chal rahe hain!"
-            )
+            _explainState.value = AiExplainState.Error("Bhai pehle koi sawaal ya command likho!")
             return
         }
 
@@ -229,10 +295,31 @@ class AiTutorViewModel : ViewModel() {
             )
         }
 
+        if (!isOnlineAiReady()) {
+            val localAction = matchDeterministicAppAction(cleanQuestion)
+            if (localAction != null) {
+                _appActions.tryEmit(localAction)
+                _chatMessages.update { list ->
+                    list + TutorChatMessage(
+                        isFromTeacher = true,
+                        text = "Offline mode mein bhi aapka app command chala diya!",
+                        contextLabel = "App Manager • Offline",
+                        executedActions = listOf(localAction.summary)
+                    )
+                }
+                _explainState.value = AiExplainState.Success(localAction.summary)
+            } else {
+                _explainState.value = AiExplainState.Error(
+                    "Online Gemini AI Teacher ke liye google-services.json chahiye. AI Studio se APK download karein (ya GitHub Secrets mein GOOGLE_SERVICES_JSON_BASE64 add karein). Offline mode mein aap upar wale Quick App-Manager buttons se app control kar sakte hain!"
+                )
+            }
+            return
+        }
+
         val formattedPrompt = buildString {
             appendLine("[Context: Level=$classLevel | Subject=$subject | Language=$language | Vibe=${vibe.label}]")
             appendLine("[Teaching Style: ${vibe.styleDirective}]")
-            append("Student asks: $cleanQuestion")
+            append("Student says: $cleanQuestion")
         }
 
         val historySnapshot = conversationHistory.toList()
@@ -240,7 +327,7 @@ class AiTutorViewModel : ViewModel() {
         viewModelScope.launch {
             _explainState.value = AiExplainState.Loading
             try {
-                val replyText = runWithFallback(
+                val rawReply = runWithFallback(
                     primary = primaryTutorModel,
                     fallback = fallbackTutorModel
                 ) { model ->
@@ -250,26 +337,37 @@ class AiTutorViewModel : ViewModel() {
                         val delta = chunk.text
                         if (!delta.isNullOrEmpty()) {
                             accumulated.append(delta)
-                            _explainState.value = AiExplainState.Streaming(accumulated.toString())
+                            val preview = stripActionTagsForStreaming(accumulated.toString())
+                            if (preview.isNotBlank()) {
+                                _explainState.value = AiExplainState.Streaming(preview)
+                            }
                         }
                     }
                     accumulated.toString()
                 }
 
-                if (replyText.isNotBlank()) {
+                if (rawReply.isNotBlank()) {
+                    val (visibleText, actions) = parseTeacherActions(rawReply, classLevel, subject)
+                    actions.forEach { action -> _appActions.tryEmit(action) }
+
+                    val displayReply = visibleText.ifBlank {
+                        if (actions.isNotEmpty()) "Done Boss! Maine aapka kaam app mein kar diya." else rawReply
+                    }
+
                     conversationHistory.add(content("user") { text(formattedPrompt) })
-                    conversationHistory.add(content("model") { text(replyText) })
+                    conversationHistory.add(content("model") { text(displayReply) })
                     if (conversationHistory.size > MAX_HISTORY_ITEMS) {
                         conversationHistory.subList(0, conversationHistory.size - MAX_HISTORY_ITEMS).clear()
                     }
                     _chatMessages.update { list ->
                         list + TutorChatMessage(
                             isFromTeacher = true,
-                            text = replyText,
-                            contextLabel = contextTag
+                            text = displayReply,
+                            contextLabel = contextTag,
+                            executedActions = actions.map { it.summary }
                         )
                     }
-                    _explainState.value = AiExplainState.Success(replyText)
+                    _explainState.value = AiExplainState.Success(displayReply)
                 } else {
                     _explainState.value = AiExplainState.Error("Guruji AI ne empty response bheja. Dobara try karo!")
                 }
@@ -294,7 +392,7 @@ class AiTutorViewModel : ViewModel() {
             return
         }
 
-        if (runCatching { FirebaseApp.getInstance() }.isFailure) {
+        if (!isOnlineAiReady()) {
             _quizState.value = AiQuizState.Error(
                 "AI Quiz generator ke liye Firebase config (google-services.json) chahiye. Aap built-in Online Test Series offline use kar sakte hain!"
             )
@@ -359,6 +457,147 @@ class AiTutorViewModel : ViewModel() {
         }
     }
 
+    private fun stripActionTagsForStreaming(text: String): String {
+        val withoutClosed = ACTION_TAG_REGEX.replace(text, "")
+        val openIdx = withoutClosed.indexOf("[[ACTION:")
+        return (if (openIdx >= 0) withoutClosed.substring(0, openIdx) else withoutClosed).trim()
+    }
+
+    private fun parseTeacherActions(
+        rawText: String,
+        defaultClass: String,
+        defaultSubject: String
+    ): Pair<String, List<TeacherAppAction>> {
+        val actions = mutableListOf<TeacherAppAction>()
+        ACTION_TAG_REGEX.findAll(rawText).forEach { match ->
+            val jsonPayload = match.groupValues[1].trim()
+            runCatching {
+                val obj = JSONObject(jsonPayload)
+                when (obj.optString("type").lowercase()) {
+                    "open_screen" -> {
+                        val target = obj.optString("target").trim().lowercase()
+                        if (target.isNotEmpty()) {
+                            actions.add(TeacherAppAction.OpenScreen(target, "Opened ${screenLabelFor(target)}"))
+                        }
+                    }
+                    "open_subject" -> {
+                        val subjectId = obj.optString("subjectId").trim().lowercase()
+                        if (subjectId in VALID_SUBJECT_IDS) {
+                            actions.add(TeacherAppAction.OpenSubject(subjectId, "Opened ${subjectLabelFor(subjectId)}"))
+                        }
+                    }
+                    "create_note" -> {
+                        val title = obj.optString("title").trim().take(120)
+                        val body = obj.optString("content").trim().take(4000)
+                        val cls = obj.optString("className").trim().ifBlank { defaultClass }.take(40)
+                        val sub = obj.optString("subject").trim().ifBlank { defaultSubject }.take(40)
+                        if (title.isNotEmpty() && body.isNotEmpty()) {
+                            actions.add(TeacherAppAction.CreateNote(cls, sub, title, body))
+                        }
+                    }
+                    "create_task" -> {
+                        val title = obj.optString("title").trim().take(120)
+                        val sub = obj.optString("subject").trim().ifBlank { "General" }.take(40)
+                        val priority = obj.optString("priority").trim().uppercase()
+                            .takeIf { it in setOf("HIGH", "MEDIUM", "LOW") } ?: "MEDIUM"
+                        if (title.isNotEmpty()) {
+                            actions.add(TeacherAppAction.CreateTask(title, sub, priority))
+                        }
+                    }
+                    "create_flashcard" -> {
+                        val sub = obj.optString("subject").trim().ifBlank { defaultSubject }.take(40)
+                        val front = obj.optString("front").trim().take(300)
+                        val back = obj.optString("back").trim().take(500)
+                        if (front.isNotEmpty() && back.isNotEmpty()) {
+                            actions.add(TeacherAppAction.CreateFlashcard(sub, front, back))
+                        }
+                    }
+                    "toggle_dark_mode" -> {
+                        val enabled = obj.optBoolean("enabled", false)
+                        actions.add(TeacherAppAction.ToggleDarkMode(enabled))
+                    }
+                    "set_medium" -> {
+                        val medium = if (obj.optString("medium").equals("Hindi", ignoreCase = true)) "Hindi" else "English"
+                        actions.add(TeacherAppAction.SetStudyMedium(medium))
+                    }
+                    "generate_quiz" -> {
+                        val topic = obj.optString("topic").trim()
+                        val cls = obj.optString("classLevel").trim().ifBlank { "Class 9 NCERT (2026–27)" }
+                        val sub = obj.optString("subject").trim().ifBlank { "Science" }
+                        if (topic.isNotEmpty()) {
+                            actions.add(TeacherAppAction.GenerateQuiz(cls, sub, topic))
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                Log.w(TAG, "Ignored malformed teacher action tag: $jsonPayload", err)
+            }
+        }
+        val cleanText = ACTION_TAG_REGEX.replace(rawText, "").trim()
+        return cleanText to actions
+    }
+
+    /** Offline deterministic router for basic app navigation/theme commands (never fakes AI answers). */
+    private fun matchDeterministicAppAction(input: String): TeacherAppAction? {
+        val lower = input.lowercase()
+        return when {
+            "dark mode" in lower && ("on" in lower || "enable" in lower || "chalu" in lower || "karo" in lower) && "off" !in lower ->
+                TeacherAppAction.ToggleDarkMode(true)
+            "light mode" in lower || ("dark mode" in lower && ("off" in lower || "band" in lower)) ->
+                TeacherAppAction.ToggleDarkMode(false)
+            "hindi medium" in lower -> TeacherAppAction.SetStudyMedium("Hindi")
+            "english medium" in lower -> TeacherAppAction.SetStudyMedium("English")
+            ("open" in lower || "kholo" in lower) && "calc" in lower ->
+                TeacherAppAction.OpenScreen("calculator", "Opened Scientific Calculator")
+            ("open" in lower || "kholo" in lower) && ("test" in lower || "mcq" in lower || "mock" in lower) ->
+                TeacherAppAction.OpenScreen("tests", "Opened Online Test Series")
+            ("open" in lower || "kholo" in lower) && "progress" in lower ->
+                TeacherAppAction.OpenScreen("progress", "Opened Progress Tracker")
+            ("open" in lower || "kholo" in lower) && ("note" in lower || "pdf" in lower) ->
+                TeacherAppAction.OpenScreen("notes", "Opened Study Notes")
+            ("open" in lower || "kholo" in lower) && ("game" in lower || "arena" in lower) ->
+                TeacherAppAction.OpenScreen("games", "Opened Brain & Arcade Arena")
+            ("open" in lower || "kholo" in lower) && ("setting" in lower || "vault" in lower || "profile" in lower) ->
+                TeacherAppAction.OpenScreen("vault", "Opened Settings & Vault")
+            ("open" in lower || "kholo" in lower) && ("plan" in lower || "task" in lower || "tool" in lower) ->
+                TeacherAppAction.OpenScreen("planner", "Opened Study Planner")
+            ("open" in lower || "kholo" in lower) && "ncert" in lower ->
+                TeacherAppAction.OpenScreen("ncert", "Opened Class 9 NCERT Books")
+            else -> null
+        }
+    }
+
+    private fun screenLabelFor(target: String): String = when (target) {
+        "home" -> "Home Dashboard"
+        "notes" -> "Study Notes"
+        "ncert" -> "Class 9 NCERT Books"
+        "papers" -> "Sample Papers"
+        "classes" -> "Study Classes"
+        "class_manager" -> "Class Manager"
+        "tests" -> "Online Test Series"
+        "progress" -> "Progress Tracker"
+        "calculator" -> "Scientific Calculators"
+        "planner" -> "Study Planner"
+        "flashcards" -> "Flashcards"
+        "pomodoro" -> "Pomodoro Focus Timer"
+        "games" -> "Arcade & Brain Arena"
+        "admin" -> "Admin CMS Panel"
+        "vault" -> "Settings & Vault"
+        "quiz_lab" -> "AI Quiz Lab"
+        else -> target.replaceFirstChar { it.uppercase() }
+    }
+
+    private fun subjectLabelFor(subjectId: String): String = when (subjectId) {
+        "c9_math" -> "Class 9 Mathematics"
+        "c9_sci" -> "Class 9 Science"
+        "c9_sst" -> "Class 9 Social Science"
+        "c9_eng" -> "Class 9 English"
+        "c9_hin" -> "Class 9 Hindi"
+        "c9_san" -> "Class 9 Sanskrit"
+        "c9_it" -> "Class 9 IT & Coding"
+        else -> "Class 9 Subject"
+    }
+
     private companion object {
         const val TAG = "AiTutorViewModel"
         const val PRIMARY_MODEL_NAME = "gemini-4-hydrogen"
@@ -366,6 +605,9 @@ class AiTutorViewModel : ViewModel() {
         const val PRIMARY_TIMEOUT_MS = 25_000L
         const val FALLBACK_TIMEOUT_MS = 35_000L
         const val MAX_HISTORY_ITEMS = 16
+
+        val ACTION_TAG_REGEX = Regex("\\[\\[ACTION:(\\{.*?\\})\\]\\]", setOf(RegexOption.DOT_MATCHES_ALL))
+        val VALID_SUBJECT_IDS = setOf("c9_math", "c9_sci", "c9_sst", "c9_eng", "c9_hin", "c9_san", "c9_it")
 
         val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
         val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")

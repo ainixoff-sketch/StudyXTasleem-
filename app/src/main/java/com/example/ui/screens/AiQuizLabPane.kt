@@ -46,11 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
 import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonViolet
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianBorder
 import com.example.ui.viewmodel.AiQuizState
 
 @Composable
@@ -153,7 +150,7 @@ internal fun AiQuizLabPane(
                 items(quizState.questions.indices.toList()) { qIdx ->
                     val q = quizState.questions[qIdx]
                     val picked = selectedOptions[qIdx]
-                    TasleemGlassCard(accentColor = ElectricCyan) {
+                    TasleemGlassCard(accentColor = MaterialTheme.colorScheme.primary) {
                         Text(
                             text = "Q${qIdx + 1}. ${q.prompt}",
                             style = MaterialTheme.typography.titleMedium,
@@ -164,15 +161,15 @@ internal fun AiQuizLabPane(
                             val isSelected = picked == optIdx
                             val isCorrect = optIdx == q.correctIndex
                             val borderColor = when {
-                                picked == null -> ObsidianBorder
+                                picked == null -> MaterialTheme.colorScheme.outline
                                 isCorrect -> NeonEmerald
                                 isSelected -> CrimsonAlert
-                                else -> ObsidianBorder
+                                else -> MaterialTheme.colorScheme.outline
                             }
                             Surface(
                                 onClick = { if (picked == null) selectedOptions[qIdx] = optIdx },
                                 shape = RoundedCornerShape(12.dp),
-                                color = ObsidianBg,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(1.dp, borderColor),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -196,7 +193,7 @@ internal fun AiQuizLabPane(
                         }
                         if (picked != null && q.explanation.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
-                            Text(q.explanation, style = MaterialTheme.typography.bodySmall, color = ElectricCyan)
+                            Text(q.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -222,8 +219,8 @@ internal fun ClassAndSubjectSelectors(
                     onClick = { onSelectClass(cls) },
                     label = { Text(cls) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ElectricCyan.copy(alpha = 0.2f),
-                        selectedLabelColor = ElectricCyan
+                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
                     )
                 )
             }

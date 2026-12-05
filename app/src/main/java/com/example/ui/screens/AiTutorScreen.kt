@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.SentimentVerySatisfied
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,21 +53,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
+import com.example.ui.theme.BrandPurple
+import com.example.ui.theme.BrandPurpleBright
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyberGold
-import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.HeaderNavyEnd
+import com.example.ui.theme.HeaderNavyStart
 import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianSurface
 import com.example.ui.viewmodel.AiExplainState
 import com.example.ui.viewmodel.AiQuizState
+import com.example.ui.viewmodel.TeacherAppAction
 import com.example.ui.viewmodel.TeacherVibe
 import com.example.ui.viewmodel.TutorChatMessage
 
@@ -80,6 +83,9 @@ fun AiTutorScreen(
     quizState: AiQuizState,
     onAskTutor: (String, String, String, String, TeacherVibe) -> Unit,
     onClearChat: () -> Unit = {},
+    onDirectAction: (TeacherAppAction) -> Unit = {},
+    isOnlineAiReady: Boolean = true,
+    isDarkTheme: Boolean = false,
     onGenerateQuiz: (String, String, String) -> Unit,
     onSaveToNotes: (String, String, String, String) -> Unit,
     studyMedium: String = "English",
@@ -111,23 +117,28 @@ fun AiTutorScreen(
 
     var selectedClass by remember { mutableStateOf(classes[0]) }
     var selectedSubject by remember { mutableStateOf(subjects[0]) }
+    val accent = MaterialTheme.colorScheme.primary
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         TabRow(
             selectedTabIndex = selectedTab,
-            containerColor = ObsidianBg,
-            contentColor = ElectricCyan
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = accent
         ) {
             Tab(
                 selected = selectedTab == 0,
                 onClick = { onSelectTab(0) },
-                text = { Text("Guruji AI Chat") },
+                text = { Text("Guruji AI Teacher", fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier.testTag("ai_tab_tutor")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { onSelectTab(1) },
-                text = { Text("AI Quiz Lab") },
+                text = { Text("AI Quiz Lab", fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier.testTag("ai_tab_quiz")
             )
         }
@@ -142,8 +153,11 @@ fun AiTutorScreen(
                 onSelectSubject = { selectedSubject = it },
                 explainState = explainState,
                 chatMessages = chatMessages,
+                isOnlineAiReady = isOnlineAiReady,
+                isDarkTheme = isDarkTheme,
                 onAskTutor = onAskTutor,
                 onClearChat = onClearChat,
+                onDirectAction = onDirectAction,
                 onSaveToNotes = onSaveToNotes,
                 studyMedium = studyMedium,
                 initialSubject = initialSubject,
@@ -175,8 +189,11 @@ private fun GurujiAiTeacherChatPane(
     onSelectSubject: (String) -> Unit,
     explainState: AiExplainState,
     chatMessages: List<TutorChatMessage>,
+    isOnlineAiReady: Boolean,
+    isDarkTheme: Boolean,
     onAskTutor: (String, String, String, String, TeacherVibe) -> Unit,
     onClearChat: () -> Unit,
+    onDirectAction: (TeacherAppAction) -> Unit,
     onSaveToNotes: (String, String, String, String) -> Unit,
     studyMedium: String = "English",
     initialSubject: String? = null,
@@ -190,6 +207,7 @@ private fun GurujiAiTeacherChatPane(
     var selectedVibe by remember { mutableStateOf(TeacherVibe.FUNNY_TRENDY) }
     val savedMessageIds = remember { mutableStateMapOf<String, Boolean>() }
     val listState = rememberLazyListState()
+    val accent = MaterialTheme.colorScheme.primary
 
     LaunchedEffect(initialPrompt, initialSubject) {
         if (!initialPrompt.isNullOrBlank()) {
@@ -216,13 +234,26 @@ private fun GurujiAiTeacherChatPane(
         }
     }
 
+    val managerActions = listOf(
+        "Open Notes" to TeacherAppAction.OpenScreen("notes", "Opened Study Notes"),
+        "Open Tests" to TeacherAppAction.OpenScreen("tests", "Opened Online Test Series"),
+        "Progress" to TeacherAppAction.OpenScreen("progress", "Opened Progress Tracker"),
+        "Calculator" to TeacherAppAction.OpenScreen("calculator", "Opened Scientific Calculator"),
+        "Study Plan" to TeacherAppAction.OpenScreen("planner", "Opened Study Planner"),
+        "NCERT Books" to TeacherAppAction.OpenScreen("ncert", "Opened Class 9 NCERT Books"),
+        (if (isDarkTheme) "Light UI" else "Dark UI") to TeacherAppAction.ToggleDarkMode(!isDarkTheme),
+        (if (studyMedium == "Hindi") "English Med." else "Hindi Med.") to TeacherAppAction.SetStudyMedium(
+            if (studyMedium == "Hindi") "English" else "Hindi"
+        )
+    )
+
     val quickPrompts = listOf(
+        "Science ke Motion chapter ka short note save kar do!",
+        "Kal Maths Polynomials revise karne ka HIGH task add karo",
         "Newton ke 3 Laws funny meme example se samjhao!",
-        "Polynomials & Factorization bina ratta maare trick se sikhao",
-        "AI & Internet kaise kaam karta hai? Simple & mazedaar tarike se batao",
+        "Photosynthesis ka 1 flashcard bana ke save karo",
         "1789 French Revolution ek filmy kahani jaise sunao",
-        "Exam se pehle 10x fast revision & focus trick batao",
-        "Black Hole kya hota hai? Chai-samosa example se samjhao"
+        "Exam se pehle 10x fast revision trick batao"
     )
 
     val isBusy = explainState is AiExplainState.Loading || explainState is AiExplainState.Streaming
@@ -236,60 +267,64 @@ private fun GurujiAiTeacherChatPane(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Premium Guruji AI Hero Header with App Logo & ONLINE status
             item {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = ObsidianSurface,
-                    border = BorderStroke(
-                        1.dp,
-                        Brush.linearGradient(listOf(CyberGold.copy(alpha = 0.7f), ElectricCyan.copy(alpha = 0.6f)))
-                    ),
+                    shape = RoundedCornerShape(22.dp),
+                    color = HeaderNavyStart,
+                    border = BorderStroke(1.dp, BrandPurpleBright.copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        ElectricCyan.copy(alpha = 0.14f),
-                                        NeonViolet.copy(alpha = 0.10f)
-                                    )
+                                Brush.linearGradient(
+                                    listOf(HeaderNavyStart, HeaderNavyEnd, BrandPurple.copy(alpha = 0.9f))
                                 )
                             )
                             .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(CyberGold.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.SentimentVerySatisfied,
-                                    contentDescription = "Guruji AI Teacher",
-                                    tint = CyberGold,
-                                    modifier = Modifier.size(24.dp)
+                            Box {
+                                Image(
+                                    painter = painterResource(id = R.drawable.studyxtasleem_logo),
+                                    contentDescription = "Guruji AI Teacher logo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(13.dp)
+                                        .align(Alignment.BottomEnd)
+                                        .clip(CircleShape)
+                                        .background(HeaderNavyStart)
+                                        .padding(2.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isOnlineAiReady) NeonEmerald else CyberGold)
                                 )
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Guruji AI • Smart & Trendy",
+                                    text = "Guruji AI • App Manager",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = CyberGold
+                                    color = Color.White
                                 )
                                 Text(
-                                    text = "Majakiya + crystal-clear explanations for ANYTHING!",
+                                    text = "Smart, trendy teacher — poora app manage & samjhaye!",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = Color(0xFFD8D0FA)
                                 )
                             }
-                            StatusPill(selectedVibe.badge, NeonEmerald)
+                            StatusPill(
+                                text = if (isOnlineAiReady) "ONLINE" else "OFFLINE",
+                                color = if (isOnlineAiReady) NeonEmerald else CyberGold
+                            )
                             if (chatMessages.isNotEmpty()) {
                                 IconButton(
                                     onClick = {
@@ -301,7 +336,7 @@ private fun GurujiAiTeacherChatPane(
                                     Icon(
                                         imageVector = Icons.Default.DeleteSweep,
                                         contentDescription = "Clear AI chat",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = Color.White.copy(alpha = 0.85f)
                                     )
                                 }
                             }
@@ -315,9 +350,12 @@ private fun GurujiAiTeacherChatPane(
                                     onClick = { selectedVibe = vibe },
                                     label = { Text(vibe.label) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CyberGold.copy(alpha = 0.22f),
-                                        selectedLabelColor = CyberGold
+                                        containerColor = Color.White.copy(alpha = 0.10f),
+                                        labelColor = Color.White.copy(alpha = 0.88f),
+                                        selectedContainerColor = Color(0xFFFDE047),
+                                        selectedLabelColor = HeaderNavyStart
                                     ),
+                                    border = null,
                                     modifier = Modifier.testTag("ai_vibe_${vibe.name.lowercase()}")
                                 )
                             }
@@ -329,7 +367,12 @@ private fun GurujiAiTeacherChatPane(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             item {
-                                Text("Boli:", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
+                                Text(
+                                    "Boli:",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFFFDE047),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                             items(listOf("Hinglish", "Hindi", "English")) { lang ->
                                 FilterChip(
@@ -337,9 +380,42 @@ private fun GurujiAiTeacherChatPane(
                                     onClick = { answerLanguage = lang },
                                     label = { Text(lang) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = ElectricCyan.copy(alpha = 0.2f),
-                                        selectedLabelColor = ElectricCyan
-                                    )
+                                        containerColor = Color.White.copy(alpha = 0.10f),
+                                        labelColor = Color.White,
+                                        selectedContainerColor = Color.White,
+                                        selectedLabelColor = BrandPurple
+                                    ),
+                                    border = null
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1-Tap App Manager Controls
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Quick App Controls (1-Tap Manage)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(managerActions) { (label, action) ->
+                            Surface(
+                                onClick = { onDirectAction(action) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -372,20 +448,27 @@ private fun GurujiAiTeacherChatPane(
 
             if (chatMessages.isEmpty() && explainState is AiExplainState.Idle) {
                 item {
-                    TasleemGlassCard(accentColor = ElectricCyan) {
+                    TasleemGlassCard(accentColor = accent) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Psychology, contentDescription = null, tint = ElectricCyan)
+                            Image(
+                                painter = painterResource(id = R.drawable.studyxtasleem_logo),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Namaste Boss! Main hoon Guruji AI",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = ElectricCyan
+                                color = accent
                             )
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "School ka tough formula ho, Science ka logic, History ki story, Coding, ya duniya ka koi bhi funny/tricky sawal — seedhe neeche likho! Main full comedy & crystal-clear examples ke saath samjha dunga.",
+                            text = "Koi bhi tough topic funny tarike se puchho, YA mujhe seedhe bolo: \"Note save karo\", \"Task add karo\", \"Flashcard banao\", \"Calculator kholo\", \"Hindi medium karo\", ya \"Dark mode on karo\" — main poora StudyXTasleem manage kar dunga!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -401,6 +484,15 @@ private fun GurujiAiTeacherChatPane(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.studyxtasleem_logo),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                            )
+                            Spacer(Modifier.width(6.dp))
                             StatusPill("GURUJI AI", NeonEmerald)
                             Spacer(Modifier.weight(1f))
                             TextButton(
@@ -426,6 +518,37 @@ private fun GurujiAiTeacherChatPane(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (msg.executedActions.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                msg.executedActions.forEach { summary ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = NeonEmerald.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, NeonEmerald.copy(alpha = 0.4f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = NeonEmerald,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = summary,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = NeonEmerald
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 } else {
                     Row(
@@ -434,15 +557,15 @@ private fun GurujiAiTeacherChatPane(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp),
-                            color = ElectricCyan.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f)),
+                            color = accent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth(0.88f)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = "YOU • ${msg.contextLabel}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = ElectricCyan,
+                                    color = accent,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -462,17 +585,24 @@ private fun GurujiAiTeacherChatPane(
                     item {
                         TasleemGlassCard(accentColor = CyberGold) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp), color = CyberGold, strokeWidth = 2.5.dp)
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    color = CyberGold,
+                                    strokeWidth = 2.5.dp
+                                )
                                 Spacer(Modifier.width(12.dp))
-                                Text("Guruji AI funny analogy + solid answer soch raha hai...", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "Guruji AI smart answer & app action taiyaar kar raha hai...",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             }
                         }
                     }
                 }
                 is AiExplainState.Streaming -> {
                     item {
-                        TasleemGlassCard(accentColor = ElectricCyan) {
-                            StatusPill("GURUJI TYPING LIVE...", ElectricCyan)
+                        TasleemGlassCard(accentColor = accent) {
+                            StatusPill("GURUJI TYPING LIVE...", accent)
                             Spacer(Modifier.height(8.dp))
                             Text(explainState.text, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -481,7 +611,7 @@ private fun GurujiAiTeacherChatPane(
                 is AiExplainState.Error -> {
                     item {
                         TasleemGlassCard(accentColor = CrimsonAlert) {
-                            StatusPill("ERROR", CrimsonAlert)
+                            StatusPill("NOTICE", CrimsonAlert)
                             Spacer(Modifier.height(8.dp))
                             Text(explainState.message, color = CrimsonAlert, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -493,9 +623,9 @@ private fun GurujiAiTeacherChatPane(
 
         // Bottom Sticky Chat Composer
         Surface(
-            color = ObsidianBg,
+            color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, ObsidianBorder),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -508,12 +638,12 @@ private fun GurujiAiTeacherChatPane(
                 OutlinedTextField(
                     value = question,
                     onValueChange = { question = it },
-                    placeholder = { Text("Kuch bhi puchho (Maths, Science, Coding, Life)...") },
+                    placeholder = { Text("Kuch bhi puchho ya command do (e.g. Add task)...") },
                     minLines = 1,
                     maxLines = 4,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ElectricCyan,
-                        unfocusedBorderColor = ObsidianBorder
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -528,8 +658,8 @@ private fun GurujiAiTeacherChatPane(
                     },
                     enabled = !isBusy && question.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ElectricCyan,
-                        contentColor = Color(0xFF002026)
+                        containerColor = accent,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp),
