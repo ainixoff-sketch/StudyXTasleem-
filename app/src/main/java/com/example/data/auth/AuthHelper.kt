@@ -3,7 +3,10 @@ package com.example.data.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
@@ -67,6 +70,29 @@ private fun resolveDefaultWebClientId(context: Context): String? {
 
 fun isFirebaseConfigured(context: Context): Boolean =
     isFirebaseInitialized(context) && resolveDefaultWebClientId(context) != null
+
+/** Returns the SHA-1 signing certificate fingerprint (AA:BB:...) of the currently installed APK. */
+fun getAppSigningSha1(context: Context): String? = runCatching {
+    val pm = context.packageManager
+    val sigBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val pkgInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val signingInfo = pkgInfo.signingInfo ?: return@runCatching null
+        val certs = if (signingInfo.hasMultipleSigners()) {
+            signingInfo.apkContentsSigners
+        } else {
+            signingInfo.signingCertificateHistory
+        }
+        certs?.firstOrNull()?.toByteArray()
+    } else {
+        @Suppress("DEPRECATION")
+        val pkgInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+        @Suppress("DEPRECATION")
+        pkgInfo.signatures?.firstOrNull()?.toByteArray()
+    } ?: return@runCatching null
+
+    val digest = MessageDigest.getInstance("SHA-1").digest(sigBytes)
+    digest.joinToString(":") { "%02X".format(it) }
+}.getOrNull()
 
 private fun isFirebaseInitialized(context: Context): Boolean {
     return runCatching {
@@ -174,11 +200,24 @@ fun onGoogleSignInClicked(
         } catch (e: CancellationException) {
             throw e
         } catch (e: GetCredentialCancellationException) {
-            Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val raw = e.message.orEmpty()
+            Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: $raw", e)
+            val lower = raw.lowercase()
+            if ("28444" in raw || "developer" in lower || "sha-1" in lower || "reauth" in lower) {
+                onAuthError(formatGoogleSignInError(e, getAppSigningSha1(context)))
+            } else {
+                onAuthCancelled()
+                onAuthError(
+                    buildSha1HintMessage(
+                        "Account select karne ke baad sign-in cancel/block ho gaya. " +
+                            "Agar aap GitHub se bana Debug APK use kar rahe hain, to is APK ka SHA-1 Firebase Console mein add karna zaroori hai.",
+                        getAppSigningSha1(context)
+                    )
+                )
+            }
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed (${e.javaClass.simpleName})", e)
-            onAuthError(formatGoogleSignInError(e))
+            onAuthError(formatGoogleSignInError(e, getAppSigningSha1(context)))
         }
     }
 }
@@ -235,14 +274,20 @@ private suspend fun signInFirebaseWithCredential(cred: Credential): Boolean {
     return true
 }
 
-private fun formatGoogleSignInError(e: Exception): String {
+private fun buildSha1HintMessage(base: String, sha1: String?): String =
+    if (!sha1.isNullOrBlank()) "$base\n\nIs APK ka SHA-1: $sha1" else base
+
+private fun formatGoogleSignInError(e: Exception, sha1: String? = null): String {
     val raw = e.message.orEmpty()
     val lower = raw.lowercase()
     return when {
         e is FirebaseNetworkException || "network" in lower || "timeout" in lower || "unable to resolve host" in lower ->
             "Internet connection nahi hai ya slow hai. Network check karke dobara try karo, ya Continue Offline use karo."
-        "28444" in raw || "developer console is not set up" in lower || "developer_error" in lower || "sha-1" in lower || "apiexception: 10" in lower ->
-            "Is APK ka signing certificate (SHA-1) Firebase se match nahi ho raha. AI Studio wala APK install karo (ya GitHub Secrets mein DEBUG_KEYSTORE_BASE64 add karo), ya Continue Offline dabao."
+        "28444" in raw || "developer console is not set up" in lower || "developer_error" in lower || "sha-1" in lower || "apiexception: 10" in lower || "16:" in raw ->
+            buildSha1HintMessage(
+                "Is APK ka signing certificate (SHA-1) Firebase Console mein registered nahi hai. Niche 'Copy SHA-1' dabakar Firebase Console > Project Settings > Android App mein add karein, ya abhi 'Continue Offline' dabayein.",
+                sha1
+            )
         e is NoCredentialException || "cannot find a matching credential" in lower ->
             "Is phone par koi Google account ready nahi mila. Phone Settings > Accounts mein Google account add karke retry karo, ya Continue Offline dabao."
         e is GetCredentialProviderConfigurationException || e is GetCredentialUnsupportedException ->
@@ -254,9 +299,12 @@ private fun formatGoogleSignInError(e: Exception): String {
         e is FirebaseAuthException && e.errorCode == "ERROR_OPERATION_NOT_ALLOWED" ->
             "Firebase Console mein Google Sign-In provider enabled nahi hai."
         e is GetCredentialException && raw.isNotBlank() ->
-            "Google Sign-In failed: $raw"
+            buildSha1HintMessage("Google Sign-In failed: $raw", sha1)
         else ->
-            e.localizedMessage ?: "Google Sign-In failed. Dobara try karo ya Continue Offline use karo."
+            buildSha1HintMessage(
+                e.localizedMessage ?: "Google Sign-In failed. Dobara try karo ya Continue Offline use karo.",
+                sha1
+            )
     }
 }
 

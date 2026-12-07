@@ -51,7 +51,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.TextButton
 import com.example.R
+import com.example.data.auth.getAppSigningSha1
 import com.example.data.auth.isFirebaseConfigured
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.StatusPill
@@ -188,44 +195,37 @@ fun AuthScreen(
             }
 
             AnimatedVisibility(visible = errorMsg != null) {
+                val apkSha1 = remember(context) { getAppSigningSha1(context) }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = errorMsg.orEmpty(),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            if (!firebaseConfigured) {
-                Button(
-                    onClick = onContinueOffline,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("continue_offline_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WifiOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Continue Offline",
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = errorMsg.orEmpty(),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (!apkSha1.isNullOrBlank()) {
+                            TextButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("App SHA-1", apkSha1))
+                                    Toast.makeText(context, "SHA-1 copied!", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.testTag("copy_sha1_button")
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Copy APK SHA-1 for Firebase", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -238,28 +238,26 @@ fun AuthScreen(
                 onAuthError = { errorMsg = it }
             )
 
-            if (firebaseConfigured && errorMsg != null) {
-                OutlinedButton(
-                    onClick = onContinueOffline,
-                    border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = primary),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("continue_offline_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WifiOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Continue Offline for Now",
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+            OutlinedButton(
+                onClick = onContinueOffline,
+                border = BorderStroke(1.dp, primary.copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = primary),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("continue_offline_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WifiOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (firebaseConfigured) "Continue Without Sign-In (Offline)" else "Continue Offline",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
