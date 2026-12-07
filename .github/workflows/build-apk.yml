@@ -129,22 +129,22 @@ jobs:
           path: debug.keystore
           key: debug-keystore-${{ runner.os }}-${{ github.repository }}-v1
 
-      - name: Restore debug signing keystore
-        env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+      - name: Ensure debug signing keystore (auto-generated, no secret needed)
         run: |
-          if [ ! -f debug.keystore ] && [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
-            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret"
-          fi
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
-            echo "Restored debug.keystore from debug.keystore.base64"
+            echo "Restored debug.keystore from bundled debug.keystore.base64"
           fi
           if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -noprompt -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            echo "Generated fallback debug.keystore"
+            keytool -genkeypair -noprompt -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Auto-generated debug.keystore for Debug APK signing (cached across runs)"
+          else
+            echo "Using existing cached debug.keystore"
           fi
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
 
       - name: Ensure secrets env fallback exists
         run: |
