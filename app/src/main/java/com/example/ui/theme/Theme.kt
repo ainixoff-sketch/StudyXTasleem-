@@ -10,18 +10,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val TasleemDarkColorScheme = darkColorScheme(
-    primary = ElectricCyan,
-    onPrimary = Color(0xFF002026),
-    primaryContainer = Color(0xFF003844),
-    onPrimaryContainer = Color(0xFF9AF3FF),
-    secondary = NeonEmerald,
-    onSecondary = Color(0xFF002116),
-    secondaryContainer = Color(0xFF083828),
-    onSecondaryContainer = Color(0xFFA7F3D0),
-    tertiary = CyberGold,
-    onTertiary = Color(0xFF281800),
-    tertiaryContainer = Color(0xFF3E2804),
-    onTertiaryContainer = Color(0xFFFDE68A),
+    primary = SkyPrimaryDark,
+    onPrimary = Color(0xFF0A192F),
+    primaryContainer = Color(0xFF1E3A5F),
+    onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = Color(0xFF38BDF8),
+    onSecondary = Color(0xFF082032),
+    secondaryContainer = Color(0xFF16324A),
+    onSecondaryContainer = Color(0xFFE0F2FE),
+    tertiary = Color(0xFF34D399),
+    onTertiary = Color(0xFF052E16),
+    tertiaryContainer = Color(0xFF113827),
+    onTertiaryContainer = Color(0xFFD1FAE5),
     background = ObsidianBg,
     onBackground = TextPrimary,
     surface = ObsidianSurface,
@@ -32,58 +32,58 @@ private val TasleemDarkColorScheme = darkColorScheme(
     surfaceContainerLow = ObsidianSurface,
     surfaceContainer = ObsidianCard,
     surfaceContainerHigh = ObsidianCardElevated,
-    surfaceContainerHighest = Color(0xFF22304D),
+    surfaceContainerHighest = Color(0xFF2D3B52),
     outline = ObsidianBorder,
-    outlineVariant = Color(0xFF1A2438),
-    error = CrimsonAlert,
-    onError = Color(0xFF2B000A),
-    errorContainer = Color(0xFF4C0D1D),
-    onErrorContainer = Color(0xFFFFD9DF)
+    outlineVariant = Color(0xFF253247),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF3B0A0A),
+    errorContainer = Color(0xFF5C1919),
+    onErrorContainer = Color(0xFFFEE2E2)
 )
 
 private val TasleemLightColorScheme = lightColorScheme(
-    primary = BrandPurple,
+    primary = SkyPrimary,
     onPrimary = Color.White,
-    primaryContainer = BrandPurpleSoft,
-    onPrimaryContainer = Color(0xFF2E1065),
-    secondary = RoyalBlue,
+    primaryContainer = SkySoftBg,
+    onPrimaryContainer = Color(0xFF123E7A),
+    secondary = Color(0xFF0284C7),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDBEAFE),
-    onSecondaryContainer = Color(0xFF1E3A8A),
-    tertiary = Color(0xFF10B981),
+    secondaryContainer = Color(0xFFE0F2FE),
+    onSecondaryContainer = Color(0xFF0C4A6E),
+    tertiary = Color(0xFF15803D),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD1FAE5),
-    onTertiaryContainer = Color(0xFF065F46),
-    background = SheetLavenderBg,
+    tertiaryContainer = Color(0xFFDCFCE7),
+    onTertiaryContainer = Color(0xFF14532D),
+    background = SkyPageBg,
     onBackground = LightTextPrimary,
-    surface = LightCloudSurface,
+    surface = Color.White,
     onSurface = LightTextPrimary,
-    surfaceVariant = LightCloudCard,
+    surfaceVariant = Color.White,
     onSurfaceVariant = LightTextSecondary,
-    surfaceContainerLowest = LightCloudBg,
-    surfaceContainerLow = LightCloudSurface,
-    surfaceContainer = LightCloudCard,
-    surfaceContainerHigh = LightCloudCardElevated,
-    surfaceContainerHighest = Color(0xFFE0E7FF),
-    outline = LightCloudBorder,
-    outlineVariant = Color(0xFFE2E8F0),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = SkyPageBg,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = SkySoftBg,
+    surfaceContainerHighest = Color(0xFFDBEAFE),
+    outline = CleanBorderLight,
+    outlineVariant = Color(0xFFEBF0F5),
     error = CrimsonAlert,
     onError = Color.White,
-    errorContainer = Color(0xFFFFE4E6),
-    onErrorContainer = Color(0xFF881337)
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF7F1D1D)
 )
 
 val TasleemShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(18.dp)
 )
 
 @Composable
 fun TasleemTheme(
-    darkTheme: Boolean = true,
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(

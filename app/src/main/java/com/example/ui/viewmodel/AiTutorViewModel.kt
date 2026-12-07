@@ -1,8 +1,12 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import org.json.JSONArray
 import com.example.data.model.QuizQuestion
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
@@ -90,6 +94,11 @@ sealed interface TeacherAppAction {
         override val summary: String = "Switched syllabus medium to $medium"
     ) : TeacherAppAction
 
+    data class SetSimpleMode(
+        val enabled: Boolean,
+        override val summary: String = if (enabled) "Switched to Simple Mode" else "Switched to Advanced Mode"
+    ) : TeacherAppAction
+
     data class GenerateQuiz(
         val classLevel: String,
         val subject: String,
@@ -103,7 +112,8 @@ data class TutorChatMessage(
     val isFromTeacher: Boolean,
     val text: String,
     val contextLabel: String = "",
-    val executedActions: List<String> = emptyList()
+    val executedActions: List<String> = emptyList(),
+    val hasImage: Boolean = false
 )
 
 sealed interface AiExplainState {
@@ -137,12 +147,13 @@ class AiTutorViewModel : ViewModel() {
                 "APP MANAGEMENT CAPABILITIES (IMPORTANT):\n" +
                 "Whenever the user asks you to perform an action in the app (save/create a note, add a task/reminder/study plan item, create a flashcard, generate a quiz, open any section/subject, switch Hindi/English medium, or toggle dark/light mode), " +
                 "append ONE or MORE single-line action tags at the very end of your reply using EXACTLY this format:\n" +
-                "[[ACTION:{\"type\":\"open_screen\",\"target\":\"home|notes|ncert|papers|classes|class_manager|tests|progress|calculator|planner|flashcards|pomodoro|games|admin|vault|quiz_lab\"}]]\n" +
+                "[[ACTION:{\"type\":\"open_screen\",\"target\":\"home|notes|ncert|papers|classes|videos|class_manager|tests|progress|calculator|planner|flashcards|pomodoro|games|admin|vault|quiz_lab\"}]]\n" +
                 "[[ACTION:{\"type\":\"open_subject\",\"subjectId\":\"c9_math|c9_sci|c9_sst|c9_eng|c9_hin|c9_san|c9_it\"}]]\n" +
                 "[[ACTION:{\"type\":\"create_note\",\"className\":\"Class 9\",\"subject\":\"Science\",\"title\":\"...\",\"content\":\"...\"}]]\n" +
                 "[[ACTION:{\"type\":\"create_task\",\"title\":\"...\",\"subject\":\"Mathematics\",\"priority\":\"HIGH|MEDIUM|LOW\"}]]\n" +
                 "[[ACTION:{\"type\":\"create_flashcard\",\"subject\":\"Science\",\"front\":\"...\",\"back\":\"...\"}]]\n" +
                 "[[ACTION:{\"type\":\"toggle_dark_mode\",\"enabled\":true}]]\n" +
+                "[[ACTION:{\"type\":\"set_simple_mode\",\"enabled\":true}]]\n" +
                 "[[ACTION:{\"type\":\"set_medium\",\"medium\":\"English|Hindi\"}]]\n" +
                 "[[ACTION:{\"type\":\"generate_quiz\",\"classLevel\":\"Class 9 NCERT (2026–27)\",\"subject\":\"Science\",\"topic\":\"...\"}]]\n" +
                 "Rules for [[ACTION:...]]: Emit valid compact JSON on one line. Only emit actions when the user clearly asks to manage/create/open/change something in the app. Confirm briefly in friendly Hinglish/Hindi/English."
@@ -222,6 +233,72 @@ class AiTutorViewModel : ViewModel() {
     val appActions: SharedFlow<TeacherAppAction> = _appActions.asSharedFlow()
 
     private val conversationHistory = mutableListOf<Content>()
+    private var historyPrefs: SharedPreferences? = null
+    private var historyLoaded = false
+
+    fun attachHistoryStorage(context: Context) {
+        if (historyLoaded) return
+        historyLoaded = true
+        val prefs = context.applicationContext.getSharedPreferences(CHAT_PREFS_NAME, Context.MODE_PRIVATE)
+        historyPrefs = prefs
+        val raw = prefs.getString(KEY_SAVED_MESSAGES, null) ?: return
+        runCatching {
+            val arr = JSONArray(raw)
+            val restored = buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val actionsArr = obj.optJSONArray("actions")
+                    val actions = if (actionsArr != null) {
+                        (0 until actionsArr.length()).map { actionsArr.getString(it) }
+                    } else {
+                        emptyList()
+                    }
+                    add(
+                        TutorChatMessage(
+                            id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                            isFromTeacher = obj.optBoolean("isFromTeacher", false),
+                            text = obj.optString("text", ""),
+                            contextLabel = obj.optString("contextLabel", ""),
+                            executedActions = actions,
+                            hasImage = obj.optBoolean("hasImage", false)
+                        )
+                    )
+                }
+            }
+            if (restored.isNotEmpty() && _chatMessages.value.isEmpty()) {
+                _chatMessages.value = restored
+                conversationHistory.clear()
+                restored.takeLast(MAX_HISTORY_ITEMS).forEach { msg ->
+                    conversationHistory.add(
+                        content(if (msg.isFromTeacher) "model" else "user") { text(msg.text) }
+                    )
+                }
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to restore AI chat history", err)
+        }
+    }
+
+    private fun persistMessages(messages: List<TutorChatMessage>) {
+        val prefs = historyPrefs ?: return
+        runCatching {
+            val arr = JSONArray()
+            messages.takeLast(MAX_PERSISTED_MESSAGES).forEach { msg ->
+                val obj = JSONObject().apply {
+                    put("id", msg.id)
+                    put("isFromTeacher", msg.isFromTeacher)
+                    put("text", msg.text)
+                    put("contextLabel", msg.contextLabel)
+                    put("hasImage", msg.hasImage)
+                    val actArr = JSONArray()
+                    msg.executedActions.forEach { actArr.put(it) }
+                    put("actions", actArr)
+                }
+                arr.put(obj)
+            }
+            prefs.edit().putString(KEY_SAVED_MESSAGES, arr.toString()).apply()
+        }
+    }
 
     fun isOnlineAiReady(): Boolean = runCatching { FirebaseApp.getInstance() }.isSuccess
 
@@ -259,17 +336,20 @@ class AiTutorViewModel : ViewModel() {
         conversationHistory.clear()
         _chatMessages.value = emptyList()
         _explainState.value = AiExplainState.Idle
+        historyPrefs?.edit()?.remove(KEY_SAVED_MESSAGES)?.apply()
     }
 
     fun triggerDirectAppAction(action: TeacherAppAction) {
         _appActions.tryEmit(action)
         _chatMessages.update { list ->
-            list + TutorChatMessage(
+            val next = list + TutorChatMessage(
                 isFromTeacher = true,
                 text = "Done Boss! Maine app mein ye action execute kar diya:",
                 contextLabel = "App Manager",
                 executedActions = listOf(action.summary)
             )
+            persistMessages(next)
+            next
         }
     }
 
@@ -278,21 +358,29 @@ class AiTutorViewModel : ViewModel() {
         subject: String,
         question: String,
         language: String = "Hinglish",
-        vibe: TeacherVibe = TeacherVibe.FUNNY_TRENDY
+        vibe: TeacherVibe = TeacherVibe.FUNNY_TRENDY,
+        detailedAnswer: Boolean = true,
+        questionImage: Bitmap? = null
     ) {
-        val cleanQuestion = question.trim()
+        val cleanQuestion = question.trim().ifBlank {
+            if (questionImage != null) "Please read this question image and solve/explain it step-by-step." else ""
+        }
         if (cleanQuestion.isEmpty()) {
-            _explainState.value = AiExplainState.Error("Bhai pehle koi sawaal ya command likho!")
+            _explainState.value = AiExplainState.Error("Bhai pehle koi sawaal likho ya question photo select karo!")
             return
         }
 
-        val contextTag = "$classLevel • $subject • ${vibe.label}"
+        val lengthTag = if (detailedAnswer) "Detailed" else "Short"
+        val contextTag = "$classLevel • $subject • ${vibe.label} • $lengthTag"
         _chatMessages.update { list ->
-            list + TutorChatMessage(
+            val next = list + TutorChatMessage(
                 isFromTeacher = false,
                 text = cleanQuestion,
-                contextLabel = "$language • $subject"
+                contextLabel = "$language • $subject" + if (questionImage != null) " • Photo" else "",
+                hasImage = questionImage != null
             )
+            persistMessages(next)
+            next
         }
 
         if (!isOnlineAiReady()) {
@@ -316,9 +404,15 @@ class AiTutorViewModel : ViewModel() {
             return
         }
 
+        val lengthDirective = if (detailedAnswer) {
+            "Give a complete step-by-step explanation with clear formula/headings, an example, and a quick memory tip."
+        } else {
+            "Give a SHORT, crisp, exam-ready answer (4-6 compact bullet points max) that a student can revise in 20 seconds."
+        }
         val formattedPrompt = buildString {
-            appendLine("[Context: Level=$classLevel | Subject=$subject | Language=$language | Vibe=${vibe.label}]")
+            appendLine("[Context: Level=$classLevel | Subject=$subject | Language=$language | Vibe=${vibe.label} | Depth=$lengthTag]")
             appendLine("[Teaching Style: ${vibe.styleDirective}]")
+            appendLine("[Answer Length: $lengthDirective]")
             append("Student says: $cleanQuestion")
         }
 
@@ -333,7 +427,13 @@ class AiTutorViewModel : ViewModel() {
                 ) { model ->
                     val chat = model.startChat(history = historySnapshot)
                     val accumulated = StringBuilder()
-                    chat.sendMessageStream(formattedPrompt).collect { chunk ->
+                    val outboundContent = content("user") {
+                        if (questionImage != null) {
+                            image(questionImage)
+                        }
+                        text(formattedPrompt)
+                    }
+                    chat.sendMessageStream(outboundContent).collect { chunk ->
                         val delta = chunk.text
                         if (!delta.isNullOrEmpty()) {
                             accumulated.append(delta)
@@ -360,12 +460,14 @@ class AiTutorViewModel : ViewModel() {
                         conversationHistory.subList(0, conversationHistory.size - MAX_HISTORY_ITEMS).clear()
                     }
                     _chatMessages.update { list ->
-                        list + TutorChatMessage(
+                        val next = list + TutorChatMessage(
                             isFromTeacher = true,
                             text = displayReply,
                             contextLabel = contextTag,
                             executedActions = actions.map { it.summary }
                         )
+                        persistMessages(next)
+                        next
                     }
                     _explainState.value = AiExplainState.Success(displayReply)
                 } else {
@@ -516,6 +618,10 @@ class AiTutorViewModel : ViewModel() {
                         val enabled = obj.optBoolean("enabled", false)
                         actions.add(TeacherAppAction.ToggleDarkMode(enabled))
                     }
+                    "set_simple_mode" -> {
+                        val enabled = obj.optBoolean("enabled", false)
+                        actions.add(TeacherAppAction.SetSimpleMode(enabled))
+                    }
                     "set_medium" -> {
                         val medium = if (obj.optString("medium").equals("Hindi", ignoreCase = true)) "Hindi" else "English"
                         actions.add(TeacherAppAction.SetStudyMedium(medium))
@@ -563,6 +669,10 @@ class AiTutorViewModel : ViewModel() {
                 TeacherAppAction.OpenScreen("planner", "Opened Study Planner")
             ("open" in lower || "kholo" in lower) && "ncert" in lower ->
                 TeacherAppAction.OpenScreen("ncert", "Opened Class 9 NCERT Books")
+            "simple mode" in lower -> TeacherAppAction.SetSimpleMode(true)
+            "advanced mode" in lower -> TeacherAppAction.SetSimpleMode(false)
+            ("open" in lower || "kholo" in lower) && "video" in lower ->
+                TeacherAppAction.OpenScreen("videos", "Opened Video Classes")
             else -> null
         }
     }
@@ -573,6 +683,7 @@ class AiTutorViewModel : ViewModel() {
         "ncert" -> "Class 9 NCERT Books"
         "papers" -> "Sample Papers"
         "classes" -> "Study Classes"
+        "videos" -> "Video Classes"
         "class_manager" -> "Class Manager"
         "tests" -> "Online Test Series"
         "progress" -> "Progress Tracker"
@@ -600,6 +711,9 @@ class AiTutorViewModel : ViewModel() {
 
     private companion object {
         const val TAG = "AiTutorViewModel"
+        const val CHAT_PREFS_NAME = "tasleem_ai_chat_history"
+        const val KEY_SAVED_MESSAGES = "saved_messages_json"
+        const val MAX_PERSISTED_MESSAGES = 40
         const val PRIMARY_MODEL_NAME = "gemini-4-hydrogen"
         const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
         const val PRIMARY_TIMEOUT_MS = 25_000L

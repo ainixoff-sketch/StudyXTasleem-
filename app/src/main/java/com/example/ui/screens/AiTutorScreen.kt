@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,9 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +54,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -53,11 +66,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import com.example.R
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
@@ -81,7 +97,7 @@ fun AiTutorScreen(
     explainState: AiExplainState,
     chatMessages: List<TutorChatMessage> = emptyList(),
     quizState: AiQuizState,
-    onAskTutor: (String, String, String, String, TeacherVibe) -> Unit,
+    onAskTutor: (String, String, String, String, TeacherVibe, Boolean, Bitmap?) -> Unit,
     onClearChat: () -> Unit = {},
     onDirectAction: (TeacherAppAction) -> Unit = {},
     isOnlineAiReady: Boolean = true,
@@ -191,7 +207,7 @@ private fun GurujiAiTeacherChatPane(
     chatMessages: List<TutorChatMessage>,
     isOnlineAiReady: Boolean,
     isDarkTheme: Boolean,
-    onAskTutor: (String, String, String, String, TeacherVibe) -> Unit,
+    onAskTutor: (String, String, String, String, TeacherVibe, Boolean, Bitmap?) -> Unit,
     onClearChat: () -> Unit,
     onDirectAction: (TeacherAppAction) -> Unit,
     onSaveToNotes: (String, String, String, String) -> Unit,
@@ -200,14 +216,64 @@ private fun GurujiAiTeacherChatPane(
     initialPrompt: String? = null,
     onPrefillConsumed: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var question by remember { mutableStateOf("") }
     var answerLanguage by remember(studyMedium) {
         mutableStateOf(if (studyMedium == "Hindi") "Hindi" else "Hinglish")
     }
+    var detailedAnswer by remember { mutableStateOf(true) }
+    var selectedImageBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var selectedVibe by remember { mutableStateOf(TeacherVibe.FUNNY_TRENDY) }
     val savedMessageIds = remember { mutableStateMapOf<String, Boolean>() }
     val listState = rememberLazyListState()
     val accent = MaterialTheme.colorScheme.primary
+
+    // Text-to-Speech (Read Aloud) engine
+    var speakingMessageId by remember { mutableStateOf<String?>(null) }
+    var ttsReady by remember { mutableStateOf(false) }
+    val ttsEngine = remember(context) {
+        var instance: TextToSpeech? = null
+        instance = TextToSpeech(context.applicationContext) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+        instance
+    }
+    DisposableEffect(ttsEngine) {
+        onDispose {
+            ttsEngine.stop()
+            ttsEngine.shutdown()
+        }
+    }
+
+    // Zero-permission Android Photo Picker for question image upload
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val decoded = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val raw = BitmapFactory.decodeStream(stream) ?: return@use null
+                    val maxDim = 1024
+                    if (raw.width <= maxDim && raw.height <= maxDim) {
+                        raw
+                    } else {
+                        val scale = maxDim.toFloat() / maxOf(raw.width, raw.height).toFloat()
+                        Bitmap.createScaledBitmap(
+                            raw,
+                            (raw.width * scale).toInt().coerceAtLeast(1),
+                            (raw.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                    }
+                }
+            }.getOrNull()
+            if (decoded != null) {
+                selectedImageBitmap = decoded
+            } else {
+                Toast.makeText(context, "Could not read selected image.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     LaunchedEffect(initialPrompt, initialSubject) {
         if (!initialPrompt.isNullOrBlank()) {
@@ -236,6 +302,7 @@ private fun GurujiAiTeacherChatPane(
 
     val managerActions = listOf(
         "Open Notes" to TeacherAppAction.OpenScreen("notes", "Opened Study Notes"),
+        "Videos" to TeacherAppAction.OpenScreen("videos", "Opened Video Classes"),
         "Open Tests" to TeacherAppAction.OpenScreen("tests", "Opened Online Test Series"),
         "Progress" to TeacherAppAction.OpenScreen("progress", "Opened Progress Tracker"),
         "Calculator" to TeacherAppAction.OpenScreen("calculator", "Opened Scientific Calculator"),
@@ -388,6 +455,36 @@ private fun GurujiAiTeacherChatPane(
                                     border = null
                                 )
                             }
+                            item {
+                                FilterChip(
+                                    selected = !detailedAnswer,
+                                    onClick = { detailedAnswer = false },
+                                    label = { Text("Short") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = Color.White.copy(alpha = 0.10f),
+                                        labelColor = Color.White,
+                                        selectedContainerColor = Color(0xFFFDE047),
+                                        selectedLabelColor = HeaderNavyStart
+                                    ),
+                                    border = null,
+                                    modifier = Modifier.testTag("ai_mode_short")
+                                )
+                            }
+                            item {
+                                FilterChip(
+                                    selected = detailedAnswer,
+                                    onClick = { detailedAnswer = true },
+                                    label = { Text("Detailed") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = Color.White.copy(alpha = 0.10f),
+                                        labelColor = Color.White,
+                                        selectedContainerColor = Color(0xFFFDE047),
+                                        selectedLabelColor = HeaderNavyStart
+                                    ),
+                                    border = null,
+                                    modifier = Modifier.testTag("ai_mode_detailed")
+                                )
+                            }
                         }
                     }
                 }
@@ -495,6 +592,32 @@ private fun GurujiAiTeacherChatPane(
                             Spacer(Modifier.width(6.dp))
                             StatusPill("GURUJI AI", NeonEmerald)
                             Spacer(Modifier.weight(1f))
+                            val isSpeaking = speakingMessageId == msg.id
+                            IconButton(
+                                onClick = {
+                                    if (isSpeaking) {
+                                        ttsEngine.stop()
+                                        speakingMessageId = null
+                                    } else if (ttsReady) {
+                                        val locale = if (answerLanguage == "Hindi") Locale("hi", "IN") else Locale("en", "IN")
+                                        ttsEngine.language = locale
+                                        ttsEngine.speak(msg.text.take(3500), TextToSpeech.QUEUE_FLUSH, null, msg.id)
+                                        speakingMessageId = msg.id
+                                    } else {
+                                        Toast.makeText(context, "Text-to-Speech initializing...", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("ai_tts_btn")
+                            ) {
+                                Icon(
+                                    imageVector = if (isSpeaking) Icons.Default.StopCircle else Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = if (isSpeaking) "Stop reading aloud" else "Read answer aloud",
+                                    tint = if (isSpeaking) CrimsonAlert else accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                             TextButton(
                                 onClick = {
                                     if (!isSaved) {
@@ -621,57 +744,119 @@ private fun GurujiAiTeacherChatPane(
             }
         }
 
-        // Bottom Sticky Chat Composer
+        // Bottom Sticky Chat Composer with Question Image Upload
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = question,
-                    onValueChange = { question = it },
-                    placeholder = { Text("Kuch bhi puchho ya command do (e.g. Add task)...") },
-                    minLines = 1,
-                    maxLines = 4,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = accent,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
-                    shape = RoundedCornerShape(14.dp),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                selectedImageBitmap?.let { previewBmp ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            bitmap = previewBmp.asImageBitmap(),
+                            contentDescription = "Attached question photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Question photo attached • Tap Send to solve",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accent,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { selectedImageBitmap = null },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Remove image", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .testTag("ai_question_input")
-                )
-                Button(
-                    onClick = {
-                        val toSend = question
-                        question = ""
-                        onAskTutor(selectedClass, selectedSubject, toSend, answerLanguage, selectedVibe)
-                    },
-                    enabled = !isBusy && question.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accent,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    modifier = Modifier
-                        .height(54.dp)
-                        .testTag("ai_ask_button")
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Ask Guruji AI",
-                        modifier = Modifier.size(20.dp)
+                    IconButton(
+                        onClick = {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        enabled = !isBusy,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(accent.copy(alpha = 0.12f))
+                            .testTag("ai_upload_image_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddPhotoAlternate,
+                            contentDescription = "Upload question image",
+                            tint = accent
+                        )
+                    }
+                    OutlinedTextField(
+                        value = question,
+                        onValueChange = { question = it },
+                        placeholder = { Text("Ask question, attach photo, or command...") },
+                        minLines = 1,
+                        maxLines = 4,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accent,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ai_question_input")
                     )
+                    Button(
+                        onClick = {
+                            val toSend = question
+                            val attached = selectedImageBitmap
+                            question = ""
+                            selectedImageBitmap = null
+                            onAskTutor(
+                                selectedClass,
+                                selectedSubject,
+                                toSend,
+                                answerLanguage,
+                                selectedVibe,
+                                detailedAnswer,
+                                attached
+                            )
+                        },
+                        enabled = !isBusy && (question.isNotBlank() || selectedImageBitmap != null),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier
+                            .height(54.dp)
+                            .testTag("ai_ask_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Ask Guruji AI",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

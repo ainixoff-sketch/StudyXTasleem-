@@ -87,9 +87,12 @@ fun VaultScreen(
     onToggleRestrictedGames: (Boolean) -> Unit,
     onToggleDarkMode: (Boolean) -> Unit = {},
     onSelectStudyMedium: (String) -> Unit = {},
+    onSelectAppLanguage: (String) -> Unit = {},
+    onToggleSimpleMode: (Boolean) -> Unit = {},
     onUpdateDailyGoal: (Int) -> Unit = {},
     onToggleDailyReminder: (Boolean) -> Unit = {},
     onOpenAdminPanel: () -> Unit = {},
+    onOpenProgressTracker: () -> Unit = {},
     onLockAppNow: () -> Unit,
     onSignOut: () -> Unit,
     isOfflineMode: Boolean = false,
@@ -161,16 +164,53 @@ fun VaultScreen(
 
         item {
             TasleemGlassCard(accentColor = NeonViolet) {
-                Text("StudyXTasleem App Settings", style = MaterialTheme.typography.titleMedium, color = NeonViolet, fontWeight = FontWeight.Bold)
+                val localizedStrings = com.example.util.AppStrings.forLanguage(securitySettings.appLanguage)
+                Text(localizedStrings.settingsTitle, style = MaterialTheme.typography.titleMedium, color = NeonViolet, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
 
+                // Simple vs Advanced Mode selector
+                Text(localizedStrings.interfaceModeLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (securitySettings.simpleModeEnabled) {
+                        "Simple Mode: Clean, large buttons with essential study features"
+                    } else {
+                        "Advanced Mode: Full AI tools, analytics, calculators & brain arena"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = securitySettings.simpleModeEnabled,
+                        onClick = { onToggleSimpleMode(true) },
+                        label = { Text(localizedStrings.simpleMode) },
+                        modifier = Modifier.weight(1f).testTag("settings_mode_simple"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = NeonEmerald.copy(alpha = 0.2f),
+                            selectedLabelColor = NeonEmerald
+                        )
+                    )
+                    FilterChip(
+                        selected = !securitySettings.simpleModeEnabled,
+                        onClick = { onToggleSimpleMode(false) },
+                        label = { Text(localizedStrings.advancedMode) },
+                        modifier = Modifier.weight(1f).testTag("settings_mode_advanced"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = NeonViolet.copy(alpha = 0.2f),
+                            selectedLabelColor = NeonViolet
+                        )
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.DarkMode, contentDescription = null, tint = NeonViolet)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Dark Mode Theme", style = MaterialTheme.typography.bodyLarge)
+                        Text(localizedStrings.darkModeLabel, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (securitySettings.darkModeEnabled) "Obsidian Cyber Dark active" else "Blue, White & Purple Light active",
+                            if (securitySettings.darkModeEnabled) "Simple Dark Slate theme active" else "Clean White & Light Blue theme active",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -186,26 +226,29 @@ fun VaultScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Translate, contentDescription = null, tint = ElectricCyan)
                     Spacer(Modifier.width(8.dp))
-                    Text("Syllabus Medium", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(localizedStrings.appLanguageLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("English", "Hindi").forEach { med ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(com.example.util.AppLanguage.all) { lang ->
                         FilterChip(
-                            selected = securitySettings.studyMedium == med,
-                            onClick = { onSelectStudyMedium(med) },
-                            label = { Text("$med Medium") },
-                            modifier = Modifier.weight(1f).testTag("settings_medium_$med"),
+                            selected = securitySettings.appLanguage == lang,
+                            onClick = {
+                                onSelectAppLanguage(lang)
+                                onSelectStudyMedium(com.example.util.AppLanguage.toStudyMedium(lang))
+                            },
+                            label = { Text(lang) },
+                            modifier = Modifier.testTag("settings_medium_$lang"),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ElectricCyan.copy(alpha = 0.2f),
-                                selectedLabelColor = ElectricCyan
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
                 }
 
                 Spacer(Modifier.height(10.dp))
-                Text("Daily Study Goal (Minutes)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(localizedStrings.dailyGoalLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf(30, 45, 60, 90, 120)) { goal ->

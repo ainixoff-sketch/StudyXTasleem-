@@ -147,6 +147,11 @@ fun DashboardScreen(
     onOpenGame: (String?) -> Unit,
     onOpenVault: () -> Unit,
     onOpenAiTutor: (Int) -> Unit = {},
+    onOpenVideoClasses: () -> Unit = onOpenClassManager,
+    onOpenSearch: () -> Unit = {},
+    simpleModeEnabled: Boolean = false,
+    appLanguage: String = "English",
+    onToggleSimpleMode: (Boolean) -> Unit = {},
     availableUpdate: AppUpdateInfo? = null,
     onDownloadUpdate: (String) -> Unit = {},
     onDismissUpdate: () -> Unit = {}
@@ -496,22 +501,80 @@ fun DashboardScreen(
 
         val isDark = MaterialTheme.colorScheme.background.red < 0.2f
 
+        val primary = MaterialTheme.colorScheme.primary
+        val strings = com.example.util.AppStrings.forLanguage(appLanguage)
+        val todayMins = (progress.weeklyStudyMinutes.lastOrNull() ?: 0).coerceAtLeast(0)
+        val notesSectionTiles = listOf(
+            studyToolTiles.first { it.id == "dash_notes" },
+            class9Tiles.first { it.id == "dash_notes_maps" }
+        )
+        val practiceTestTiles = listOf(
+            class9Tiles.first { it.id == "dash_online_tests" },
+            aiTutorTiles.first { it.id == "dash_ai_quiz" }
+        )
+        val samplePaperTiles = listOf(
+            class9Tiles.first { it.id == "dash_class9_papers" }
+        )
+        val ncertBookTiles = listOf(
+            class9Tiles.first { it.id == "dash_class9_ncert" }
+        )
+        val videoClassTile = DashboardTile(
+            id = "dash_video_classes",
+            title = "Video Classes",
+            subtitle = "Official NCERT, DIKSHA & Khan playlists",
+            badge = "VIDEOS",
+            icon = Icons.Default.AutoStories,
+            accent = primary,
+            onClick = onOpenVideoClasses
+        )
+        val coreStudyMaterialTiles = listOf(
+            videoClassTile,
+            aiTutorTiles.first { it.id == "dash_ai_tutor" },
+            class9Tiles.first { it.id == "dash_progress_tracker" },
+            studyToolTiles.first { it.id == "dash_planner" }
+        )
+        val extraStudyMaterialTiles = listOf(
+            studyToolTiles.first { it.id == "dash_classes" },
+            studyToolTiles.first { it.id == "dash_class_manager" },
+            studyToolTiles.first { it.id == "dash_pomodoro" },
+            studyToolTiles.first { it.id == "dash_flashcards" },
+            class9Tiles.first { it.id == "dash_admin_panel" }
+        ) + calculatorTiles + gameTiles
+
+        val firstRecent = progress.recentChapterIds.firstOrNull()?.let { chId ->
+            allMergedSubjects.firstOrNull { sub -> sub.chapters.any { it.id == chId } }?.let { sub ->
+                sub to sub.chapters.first { it.id == chId }
+            }
+        }
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("dashboard_grid"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Mockup Hero Banner with 3D stacked books & graduation cap
+            // Clear Search Bar
             item(span = { GridItemSpan(maxLineSpan) }) {
-                MockupHeroBannerCard(
+                CleanHomeSearchBar(
+                    placeholder = strings.searchPlaceholder,
+                    onClick = onOpenSearch
+                )
+            }
+
+            // Simple, Clean Welcome & Progress Card
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CleanWelcomeProgressCard(
                     scholarName = userName?.ifBlank { "Tasleem" } ?: "Tasleem",
                     studyMedium = studyMedium,
                     streakDays = progress.streakDays.coerceAtLeast(1),
-                    onLetsStart = { onOpenClass9Ncert(0) },
+                    masteryPercent = masteryPercent,
+                    todayMinutes = todayMins,
+                    dailyGoalMinutes = dailyGoalMinutes,
+                    onStartStudying = { onOpenClass9Ncert(0) },
+                    onViewProgress = onOpenProgressTracker,
                     onToggleMedium = onToggleMedium
                 )
             }
@@ -519,15 +582,15 @@ fun DashboardScreen(
             if (availableUpdate != null && availableUpdate.hasUpdate) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = NeonEmerald.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, NeonEmerald.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -535,17 +598,17 @@ fun DashboardScreen(
                                 imageVector = Icons.Default.SystemUpdate,
                                 contentDescription = "App update available",
                                 tint = NeonEmerald,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "New APK Update Ready (v${availableUpdate.versionName})",
+                                    text = "Update Ready (v${availableUpdate.versionName})",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = NeonEmerald
                                 )
                                 Text(
-                                    text = "Tap Download to get latest AI Studio / GitHub changes on your phone.",
+                                    text = "Tap Update to download the latest APK.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -554,14 +617,15 @@ fun DashboardScreen(
                                 onClick = { onDownloadUpdate(availableUpdate.apkUrl) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NeonEmerald,
-                                    contentColor = Color(0xFF002114)
+                                    contentColor = Color.White
                                 ),
+                                shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("dash_download_update_btn")
                             ) {
-                                Text("Update", fontWeight = FontWeight.Bold)
+                                Text("Update", fontWeight = FontWeight.SemiBold)
                             }
                             IconButton(
                                 onClick = onDismissUpdate,
@@ -578,119 +642,147 @@ fun DashboardScreen(
                 }
             }
 
-            // Quick Access 4 Pastel Cards (matching mockup)
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                MockupQuickAccessSection(
-                    isDark = isDark,
-                    onSeeAll = onOpenStudyClasses,
-                    onStudyNotes = onOpenStudyNotes,
-                    onVideoClasses = onOpenClassManager,
-                    onMcqQuiz = onOpenOnlineTests,
-                    onExamPrep = { onOpenClass9Ncert(1) }
-                )
+            // Continue Learning Strip (when a chapter was recently viewed)
+            if (firstRecent != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Surface(
+                        onClick = { onOpenChapterFromRecent(firstRecent.first.id) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.History, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    strings.continueLearning,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "${firstRecent.first.name} • ${firstRecent.second.title}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = primary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
             }
 
-            // Your Study Progress Circular Ring Card (matching mockup)
+            // Clean AI Assistant Quick Card
             item(span = { GridItemSpan(maxLineSpan) }) {
-                MockupStudyProgressCard(
-                    masteryPercent = masteryPercent,
-                    onViewDetails = onOpenProgressTracker
-                )
+                CleanAiAssistantCard(onOpenAi = { onOpenAiTutor(0) })
             }
 
-            // Useful Features 4 Mini Cards (matching mockup)
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                MockupUsefulFeaturesSection(
-                    isDark = isDark,
-                    onMore = { onOpenTool(0) },
-                    onNotesPdf = { onOpenClass9Ncert(0) },
-                    onStudyPlan = { onOpenTool(1) },
-                    onCalculator = { onOpenCalculator(0) },
-                    onTipsTricksAi = { onOpenAiTutor(0) }
-                )
-            }
-
-            // Online Guruji AI Teacher App-Logo Banner
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                GurujiAiLogoBannerCard(
-                    onOpenAi = { onOpenAiTutor(0) }
-                )
-            }
-
-            // Section: Khare Class 9 Separate Subject Sections
+            // 1. My Subjects
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DashboardSectionHeader(
-                    title = "Khare Class 9 Subject Sections",
-                    pill = "${khareSubjectTiles.size} SUBJECTS",
-                    accent = MaterialTheme.colorScheme.primary
+                    title = "My Subjects",
+                    pill = "${khareSubjectTiles.size}",
+                    accent = primary
                 )
             }
             items(khareSubjectTiles, key = { it.id }) { tile ->
                 DashboardGridButton(tile = tile)
             }
 
-            // Section: Class 9 NCERT 2026-27 Exam Prep, Tests, Notes & Admin
+            // 2. Notes
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DashboardSectionHeader(
-                    title = "Class 9 NCERT, Online Tests & Notes",
-                    pill = "2026–27 CBSE",
-                    accent = NeonEmerald
+                    title = "Notes",
+                    pill = "$notesCount saved",
+                    accent = primary
                 )
             }
-            items(class9Tiles, key = { it.id }) { tile ->
+            items(notesSectionTiles, key = { it.id }) { tile ->
                 DashboardGridButton(tile = tile)
             }
 
-            // Section 0: Gemini AI Tutor
+            // 3. Practice Tests
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DashboardSectionHeader(
-                    title = "Gemini AI Study Teacher",
-                    pill = "LIVE AI",
-                    accent = NeonViolet
+                    title = "Practice Tests",
+                    pill = "${testCount} done",
+                    accent = primary
                 )
             }
-            items(aiTutorTiles, key = { it.id }) { tile ->
+            items(practiceTestTiles, key = { it.id }) { tile ->
                 DashboardGridButton(tile = tile)
             }
 
-            // Section 1: Study Tools & Academy
+            // 4. Sample Papers
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DashboardSectionHeader(
-                    title = "Study Academy & Helping Tools",
-                    pill = "${studyToolTiles.size} MODULES",
-                    accent = MaterialTheme.colorScheme.primary
+                    title = "Sample Papers",
+                    pill = "CBSE 2026–27",
+                    accent = primary
                 )
             }
-            items(studyToolTiles, key = { it.id }) { tile ->
+            items(samplePaperTiles, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { tile ->
                 DashboardGridButton(tile = tile)
             }
 
-            // Section 2: Pro Calculators
+            // 5. NCERT Books
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DashboardSectionHeader(
-                    title = "Pro Calculators & Solvers",
-                    pill = "${calculatorTiles.size} TOOLS",
-                    accent = NeonEmerald
+                    title = "NCERT Books",
+                    pill = studyMedium,
+                    accent = primary
                 )
             }
-            items(calculatorTiles, key = { it.id }) { tile ->
+            items(ncertBookTiles, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { tile ->
                 DashboardGridButton(tile = tile)
             }
 
-            // Section 3: Brain & Arcade Games
+            // 6. Study Materials
             item(span = { GridItemSpan(maxLineSpan) }) {
-                DashboardSectionHeader(
-                    title = "Pro Brain & Arcade Arena",
-                    pill = if (restrictedArenaLocked) "AYANGAMER95 LOCKED" else "4 GAMES",
-                    accent = if (restrictedArenaLocked) CrimsonAlert else CyberGold
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Study Materials",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FilterChip(
+                        selected = simpleModeEnabled,
+                        onClick = { onToggleSimpleMode(!simpleModeEnabled) },
+                        label = {
+                            Text(
+                                if (simpleModeEnabled) strings.simpleMode else strings.advancedMode,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.testTag("dash_mode_toggle_chip")
+                    )
+                }
             }
-            items(gameTiles, key = { it.id }) { tile ->
+            items(coreStudyMaterialTiles, key = { it.id }) { tile ->
                 DashboardGridButton(tile = tile)
+            }
+            if (!simpleModeEnabled) {
+                items(extraStudyMaterialTiles, key = { it.id }) { tile ->
+                    DashboardGridButton(tile = tile)
+                }
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -1037,23 +1129,21 @@ private fun DashboardSectionHeader(
 
 @Composable
 private fun DashboardGridButton(tile: DashboardTile) {
-    val cardColor = MaterialTheme.colorScheme.surfaceVariant
+    val cardColor = MaterialTheme.colorScheme.surface
     val borderColor = MaterialTheme.colorScheme.outline
+    val iconBg = MaterialTheme.colorScheme.primaryContainer
+    val primary = MaterialTheme.colorScheme.primary
 
     Surface(
         onClick = tile.onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         color = cardColor,
-        tonalElevation = 2.dp,
-        border = BorderStroke(
-            1.dp,
-            Brush.linearGradient(
-                listOf(tile.accent.copy(alpha = 0.45f), borderColor.copy(alpha = 0.65f))
-            )
-        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 124.dp)
+            .heightIn(min = 108.dp)
             .minimumInteractiveComponentSize()
             .testTag(tile.id)
     ) {
@@ -1070,20 +1160,18 @@ private fun DashboardGridButton(tile: DashboardTile) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(tile.accent.copy(alpha = 0.16f)),
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = tile.icon,
                         contentDescription = tile.title,
-                        tint = tile.accent,
-                        modifier = Modifier.size(20.dp)
+                        tint = primary,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
-                Spacer(Modifier.width(6.dp))
-                StatusPill(text = tile.badge, color = tile.accent)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -1091,8 +1179,9 @@ private fun DashboardGridButton(tile: DashboardTile) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = tile.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

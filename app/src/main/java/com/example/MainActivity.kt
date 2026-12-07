@@ -43,15 +43,24 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,11 +128,15 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.LaunchIntroOverlay
 import com.example.ui.screens.LockScreen
+import com.example.ui.screens.OnboardingLanguageModeDialog
 import com.example.ui.screens.OnlineTestSeriesScreen
 import com.example.ui.screens.ProgressTrackerScreen
 import com.example.ui.screens.StudyHubScreen
 import com.example.ui.screens.ToolsScreen
+import com.example.ui.screens.UniversalSearchDialog
 import com.example.ui.screens.VaultScreen
+import com.example.ui.screens.VideoLearningScreen
+import com.example.util.AppStrings
 import com.example.data.model.TaskPriority
 import com.example.ui.theme.BrandPurpleBright
 import com.example.ui.theme.CrimsonAlert
@@ -168,9 +181,8 @@ private data class NavTab(
 private val navTabs = listOf(
     NavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_dashboard"),
     NavTab("Study", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_study"),
-    NavTab("Calc", Icons.Filled.Calculate, Icons.Outlined.Calculate, "nav_calc"),
-    NavTab("Tools", Icons.Filled.Build, Icons.Outlined.Build, "nav_tools"),
-    NavTab("Arena", Icons.Filled.SportsEsports, Icons.Outlined.SportsEsports, "nav_arena")
+    NavTab("Progress", Icons.Filled.BarChart, Icons.Outlined.BarChart, "nav_progress"),
+    NavTab("Profile", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
 )
 
 @Composable
@@ -187,13 +199,14 @@ fun TasleemRoot() {
     LaunchedEffect(securitySettings.darkModeEnabled) {
         val activity = hostActivity ?: return@LaunchedEffect
         val isDark = securitySettings.darkModeEnabled
+        val barStyle = if (isDark) {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
         activity.enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = if (isDark) {
-                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-            } else {
-                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-            }
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle
         )
     }
 
@@ -307,6 +320,15 @@ fun TasleemRoot() {
                         onUpdateDailyGoal = { mins ->
                             scope.launch { securityPrefs.setDailyGoalMinutes(mins) }
                         },
+                        onSelectAppLanguage = { lang ->
+                            scope.launch { securityPrefs.setAppLanguage(lang) }
+                        },
+                        onToggleSimpleMode = { enabled ->
+                            scope.launch { securityPrefs.setSimpleModeEnabled(enabled) }
+                        },
+                        onCompleteOnboarding = { lang, simple ->
+                            scope.launch { securityPrefs.completeOnboarding(lang, simple) }
+                        },
                         onToggleDailyReminder = { enabled ->
                             scope.launch { securityPrefs.setDailyReminder(enabled) }
                         },
@@ -356,6 +378,9 @@ private fun TasleemWorkspace(
     onToggleRestrictedGames: (Boolean) -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onSelectStudyMedium: (String) -> Unit,
+    onSelectAppLanguage: (String) -> Unit,
+    onToggleSimpleMode: (Boolean) -> Unit,
+    onCompleteOnboarding: (String, Boolean) -> Unit,
     onUpdateDailyGoal: (Int) -> Unit,
     onToggleDailyReminder: (Boolean) -> Unit,
     onAddFocusMinutes: (Int) -> Unit,
@@ -407,6 +432,11 @@ private fun TasleemWorkspace(
     var showOnlineTests by rememberSaveable { mutableStateOf(false) }
     var showProgressTracker by rememberSaveable { mutableStateOf(false) }
     var showAdminPanel by rememberSaveable { mutableStateOf(false) }
+    var showVideoClasses by rememberSaveable { mutableStateOf(false) }
+    var showCalculators by rememberSaveable { mutableStateOf(false) }
+    var showTools by rememberSaveable { mutableStateOf(false) }
+    var showGames by rememberSaveable { mutableStateOf(false) }
+    var showUniversalSearch by rememberSaveable { mutableStateOf(false) }
 
     var aiTutorSubTab by rememberSaveable { mutableIntStateOf(0) }
     var studySubTab by rememberSaveable { mutableIntStateOf(0) }
@@ -420,8 +450,15 @@ private fun TasleemWorkspace(
 
     val workspaceContext = LocalContext.current
     val workspaceScope = rememberCoroutineScope()
+    val localizedStrings = remember(securitySettings.appLanguage) {
+        AppStrings.forLanguage(securitySettings.appLanguage)
+    }
     var updateState by remember { mutableStateOf<AppUpdateCheckState>(AppUpdateCheckState.Idle) }
     var updateBannerDismissed by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(aiViewModel, workspaceContext) {
+        aiViewModel.attachHistoryStorage(workspaceContext)
+    }
 
     fun refreshAppUpdate(manual: Boolean = false) {
         workspaceScope.launch {
@@ -451,6 +488,10 @@ private fun TasleemWorkspace(
         showOnlineTests = false
         showProgressTracker = false
         showAdminPanel = false
+        showVideoClasses = false
+        showCalculators = false
+        showTools = false
+        showGames = false
     }
 
     LaunchedEffect(aiViewModel) {
@@ -460,19 +501,20 @@ private fun TasleemWorkspace(
                     when (action.target) {
                         "home" -> { clearOverlays(); selectedTab = 0 }
                         "classes" -> { clearOverlays(); studySubTab = 0; selectedTab = 1 }
+                        "videos" -> { clearOverlays(); showVideoClasses = true }
                         "notes" -> { clearOverlays(); studySubTab = 1; selectedTab = 1 }
                         "class_manager" -> { clearOverlays(); studySubTab = 2; selectedTab = 1 }
                         "ncert" -> { clearOverlays(); class9SubMode = 0; studySubTab = 3; selectedTab = 1 }
                         "papers" -> { clearOverlays(); class9SubMode = 1; studySubTab = 3; selectedTab = 1 }
                         "tests" -> { clearOverlays(); showOnlineTests = true }
-                        "progress" -> { clearOverlays(); showProgressTracker = true }
-                        "calculator" -> { clearOverlays(); calcSubTab = 0; selectedTab = 2 }
-                        "pomodoro" -> { clearOverlays(); toolsSubTab = 0; selectedTab = 3 }
-                        "planner" -> { clearOverlays(); toolsSubTab = 1; selectedTab = 3 }
-                        "flashcards" -> { clearOverlays(); toolsSubTab = 2; selectedTab = 3 }
-                        "games" -> { clearOverlays(); selectedTab = 4 }
+                        "progress" -> { clearOverlays(); selectedTab = 2 }
+                        "calculator" -> { clearOverlays(); calcSubTab = 0; showCalculators = true }
+                        "pomodoro" -> { clearOverlays(); toolsSubTab = 0; showTools = true }
+                        "planner" -> { clearOverlays(); toolsSubTab = 1; showTools = true }
+                        "flashcards" -> { clearOverlays(); toolsSubTab = 2; showTools = true }
+                        "games" -> { clearOverlays(); showGames = true }
                         "admin" -> { clearOverlays(); showAdminPanel = true }
-                        "vault" -> { clearOverlays(); showVault = true }
+                        "vault" -> { clearOverlays(); selectedTab = 3 }
                         "quiz_lab" -> { clearOverlays(); aiTutorSubTab = 1; showAiTutor = true }
                     }
                     snackbarHostState.showSnackbar("Guruji AI: ${action.summary}")
@@ -498,6 +540,10 @@ private fun TasleemWorkspace(
                     onToggleDarkMode(action.enabled)
                     snackbarHostState.showSnackbar("Guruji AI: ${action.summary}")
                 }
+                is TeacherAppAction.SetSimpleMode -> {
+                    onToggleSimpleMode(action.enabled)
+                    snackbarHostState.showSnackbar("Guruji AI: ${action.summary}")
+                }
                 is TeacherAppAction.SetStudyMedium -> {
                     onSelectStudyMedium(action.medium)
                     viewModel.syncStudyPreferences(
@@ -508,6 +554,7 @@ private fun TasleemWorkspace(
                     snackbarHostState.showSnackbar("Guruji AI: ${action.summary}")
                 }
                 is TeacherAppAction.GenerateQuiz -> {
+                    clearOverlays()
                     aiTutorSubTab = 1
                     showAiTutor = true
                     aiViewModel.generatePracticeQuiz(action.classLevel, action.subject, action.topic)
@@ -516,8 +563,61 @@ private fun TasleemWorkspace(
         }
     }
 
-    val anyOverlayOpen = showAiTutor || showVault || showOnlineTests || showProgressTracker || showAdminPanel
+    val anyOverlayOpen = showAiTutor || showVault || showOnlineTests || showProgressTracker ||
+        showAdminPanel || showVideoClasses || showCalculators || showTools || showGames
     val isOnlineAiReady = remember(workspaceContext) { aiViewModel.isOnlineAiReady() }
+
+    val localizedNavLabels = listOf(
+        localizedStrings.navHome,
+        localizedStrings.navSubjects,
+        localizedStrings.navProgress,
+        localizedStrings.navProfile
+    )
+
+    if (!securitySettings.onboardingCompleted) {
+        OnboardingLanguageModeDialog(
+            initialLanguage = securitySettings.appLanguage,
+            initialSimpleMode = securitySettings.simpleModeEnabled,
+            onComplete = { lang, simple ->
+                onCompleteOnboarding(lang, simple)
+                viewModel.syncStudyPreferences(
+                    medium = com.example.util.AppLanguage.toStudyMedium(lang),
+                    dailyGoalMinutes = securitySettings.dailyGoalMinutes,
+                    examEpochDay = securitySettings.examTargetEpochDay
+                )
+            }
+        )
+    }
+
+    if (showUniversalSearch) {
+        UniversalSearchDialog(
+            appLanguage = securitySettings.appLanguage,
+            adminItems = adminItems,
+            notes = (notesState as? UiState.Success)?.data.orEmpty(),
+            tasks = (tasksState as? UiState.Success)?.data.orEmpty(),
+            flashcards = (flashcardsState as? UiState.Success)?.data.orEmpty(),
+            onDismiss = { showUniversalSearch = false },
+            onOpenSubject = { subjectId ->
+                clearOverlays()
+                class9SubjectId = subjectId
+                class9SubMode = 3
+                studySubTab = 3
+                selectedTab = 1
+            },
+            onOpenNotes = { clearOverlays(); studySubTab = 1; selectedTab = 1 },
+            onOpenPlanner = { clearOverlays(); toolsSubTab = 1; showTools = true },
+            onOpenFlashcards = { clearOverlays(); toolsSubTab = 2; showTools = true },
+            onOpenVideos = { clearOverlays(); showVideoClasses = true },
+            onOpenQuiz = { clearOverlays(); showOnlineTests = true },
+            onOpenCalculator = { clearOverlays(); calcSubTab = 0; showCalculators = true },
+            onAskAi = { prompt ->
+                clearOverlays()
+                aiPrefillPrompt = prompt
+                aiTutorSubTab = 0
+                showAiTutor = true
+            }
+        )
+    }
 
     BackHandler(enabled = anyOverlayOpen) {
         clearOverlays()
@@ -528,235 +628,166 @@ private fun TasleemWorkspace(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
+        val safeSelectedTab = selectedTab.coerceIn(0, navTabs.lastIndex)
         val sectionLabel = when {
-            showAiTutor -> "Gemini AI"
-            showOnlineTests -> "Online Tests"
-            showProgressTracker -> "Progress"
+            showAiTutor -> localizedStrings.navAi
+            showOnlineTests -> localizedStrings.navQuiz
+            showProgressTracker -> localizedStrings.navProgress
             showAdminPanel -> "Admin CMS"
-            showVault -> "Vault"
-            else -> navTabs[selectedTab].label
+            showVideoClasses -> localizedStrings.videoClasses
+            showCalculators -> "Calculators"
+            showTools -> "Study Tools"
+            showGames -> "Brain Arena"
+            showVault -> localizedStrings.navProfile
+            else -> localizedNavLabels.getOrElse(safeSelectedTab) { navTabs[safeSelectedTab].label }
         }
 
         val primaryColor = MaterialTheme.colorScheme.primary
         val surfaceColor = MaterialTheme.colorScheme.surface
-        val cardColor = MaterialTheme.colorScheme.surfaceVariant
+        val cardColor = MaterialTheme.colorScheme.primaryContainer
 
         val hasPendingUpdate = (updateState as? AppUpdateCheckState.UpdateAvailable)?.info?.hasUpdate == true
 
         Scaffold(
-            containerColor = HeaderNavyStart,
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            floatingActionButton = {
-                if (!showAiTutor) {
-                    Surface(
-                        onClick = {
-                            clearOverlays()
-                            aiTutorSubTab = 0
-                            showAiTutor = true
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        color = HeaderNavyEnd,
-                        border = BorderStroke(2.dp, BrandPurpleBright),
-                        shadowElevation = 10.dp,
-                        modifier = Modifier
-                            .size(58.dp)
-                            .testTag("fab_ai_teacher_logo")
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            Image(
-                                painter = painterResource(id = R.drawable.studyxtasleem_logo),
-                                contentDescription = "Open Guruji AI Teacher",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(3.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(13.dp)
-                                    .align(Alignment.TopEnd)
-                                    .padding(1.dp)
-                                    .clip(CircleShape)
-                                    .background(HeaderNavyStart)
-                                    .padding(2.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isOnlineAiReady) NeonEmerald else CyberGold)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = BrandPurpleBright,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 1.dp)
-                            ) {
-                                Text(
-                                    text = "AI",
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
             topBar = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(listOf(HeaderNavyStart, HeaderNavyEnd))
-                        )
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                Surface(
+                    color = surfaceColor,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (anyOverlayOpen) {
-                            IconButton(
-                                onClick = { clearOverlays() },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .testTag("topbar_back_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = Color.White
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                        }
-
-                        // App Logo — Tapping directly opens Guruji AI Teacher!
-                        Surface(
-                            onClick = {
-                                val next = !showAiTutor
-                                clearOverlays()
-                                aiTutorSubTab = 0
-                                showAiTutor = next
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(
-                                1.5.dp,
-                                if (showAiTutor) NeonEmerald else BrandPurpleBright.copy(alpha = 0.7f)
-                            ),
-                            color = Color.Black,
+                    Column {
+                        Row(
                             modifier = Modifier
-                                .size(46.dp)
-                                .testTag("topbar_ai_button")
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box {
+                            if (anyOverlayOpen) {
+                                IconButton(
+                                    onClick = { clearOverlays() },
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .testTag("topbar_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = primaryColor
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                            }
+
+                            // Clean App Logo — tapping opens Guruji AI Assistant
+                            Surface(
+                                onClick = {
+                                    val openNext = !showAiTutor
+                                    clearOverlays()
+                                    aiTutorSubTab = 0
+                                    showAiTutor = openNext
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (showAiTutor) primaryColor else MaterialTheme.colorScheme.outline
+                                ),
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("topbar_ai_button")
+                            ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.studyxtasleem_logo),
                                     contentDescription = "StudyXTasleem logo — tap for Guruji AI Teacher",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .align(Alignment.BottomEnd)
-                                        .padding(1.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isOnlineAiReady) NeonEmerald else CyberGold)
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = buildAnnotatedString {
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)) {
+                                            append("StudyX")
+                                        }
+                                        withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)) {
+                                            append("Tasleem")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                                    maxLines = 1,
+                                    modifier = Modifier.testTag("topbar_title")
+                                )
+                                Text(
+                                    text = if (anyOverlayOpen) sectionLabel else "Study Smart • Grow Smart",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
-                        }
 
-                        Spacer(Modifier.width(12.dp))
+                            IconButton(
+                                onClick = { showUniversalSearch = true },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("topbar_search_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
-                                        append("StudyX")
-                                    }
-                                    withStyle(SpanStyle(color = BrandPurpleBright, fontWeight = FontWeight.ExtraBold)) {
-                                        append("Tasleem")
-                                    }
-                                },
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
-                                maxLines = 1,
-                                modifier = Modifier.testTag("topbar_title")
-                            )
-                            Text(
-                                text = if (anyOverlayOpen) {
-                                    "Study Smart • $sectionLabel"
-                                } else {
-                                    "Study Smart • Grow Smart"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFD1CBEF),
-                                maxLines = 1
-                            )
-                        }
-
-                        // Bell Notification Icon with Red Badge (matching mockup)
-                        Box {
                             IconButton(
                                 onClick = {
                                     refreshAppUpdate(manual = true)
                                     workspaceScope.launch {
                                         snackbarHostState.showSnackbar(
-                                            if (hasPendingUpdate) "New APK update ready on Home & Settings!"
-                                            else "You're all caught up • Tap app logo for Guruji AI!"
+                                            if (hasPendingUpdate) "New APK update ready on Home & Profile."
+                                            else "You're all caught up!"
                                         )
                                     }
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEDE9FE))
+                                    .size(38.dp)
                                     .testTag("topbar_notify_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Notifications,
                                     contentDescription = "Notifications & Updates",
-                                    tint = HeaderNavyStart,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = if (hasPendingUpdate) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
                                 )
                             }
-                            Box(
+
+                            IconButton(
+                                onClick = {
+                                    clearOverlays()
+                                    selectedTab = if (safeSelectedTab == 3) 0 else 3
+                                },
                                 modifier = Modifier
-                                    .size(10.dp)
-                                    .align(Alignment.TopEnd)
-                                    .clip(CircleShape)
-                                    .background(CrimsonAlert)
-                            )
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-
-                        // Settings Gear Icon -> opens Vault / Settings (matching mockup)
-                        IconButton(
-                            onClick = {
-                                val next = !showVault
-                                clearOverlays()
-                                showVault = next
-                            },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (showVault) BrandPurpleBright else Color.White.copy(alpha = 0.16f)
+                                    .size(38.dp)
+                                    .testTag("topbar_vault_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Profile & Settings",
+                                    tint = if (showVault || safeSelectedTab == 3) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
                                 )
-                                .testTag("topbar_vault_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings & Security Vault",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            }
                         }
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                     }
                 }
             },
@@ -764,57 +795,52 @@ private fun TasleemWorkspace(
                 if (!useRail) {
                     Surface(
                         color = surfaceColor,
-                        shadowElevation = 14.dp,
-                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            navTabs.forEachIndexed { idx, tab ->
-                                val selected = !anyOverlayOpen && selectedTab == idx
-                                val itemColor = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            clearOverlays()
-                                            selectedTab = idx
-                                        }
-                                        .padding(vertical = 4.dp)
-                                        .testTag(tab.tag)
-                                ) {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label,
-                                        tint = itemColor,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = itemColor,
-                                        maxLines = 1
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Box(
+                        Column {
+                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                navTabs.forEachIndexed { idx, tab ->
+                                    val selected = !anyOverlayOpen && safeSelectedTab == idx
+                                    val itemColor = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                    val tabLabel = localizedNavLabels.getOrElse(idx) { tab.label }
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
                                         modifier = Modifier
-                                            .width(if (selected) 26.dp else 0.dp)
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(primaryColor)
-                                    )
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                clearOverlays()
+                                                selectedTab = idx
+                                            }
+                                            .padding(vertical = 6.dp)
+                                            .testTag(tab.tag)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tabLabel,
+                                            tint = itemColor,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = tabLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = itemColor,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -822,11 +848,10 @@ private fun TasleemWorkspace(
                 }
             }
         ) { innerPadding ->
-            Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = MaterialTheme.colorScheme.background,
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(innerPadding)
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
@@ -945,6 +970,44 @@ private fun TasleemWorkspace(
                                 onSaveAdminItem = viewModel::saveAdminItem,
                                 onDeleteAdminItem = viewModel::deleteAdminItem
                             )
+                            showVideoClasses -> VideoLearningScreen(
+                                studyMedium = securitySettings.studyMedium
+                            )
+                            showCalculators -> CalculatorsScreen(
+                                selectedTab = calcSubTab,
+                                onSelectTab = { calcSubTab = it }
+                            )
+                            showTools -> ToolsScreen(
+                                selectedTab = toolsSubTab,
+                                onSelectTab = { toolsSubTab = it },
+                                tasksState = tasksState,
+                                flashcardsState = flashcardsState,
+                                totalFocusMinutes = securitySettings.totalFocusMinutes,
+                                onAddFocusMinutes = { mins ->
+                                    onAddFocusMinutes(mins)
+                                    viewModel.syncStudyPreferences(
+                                        medium = securitySettings.studyMedium,
+                                        dailyGoalMinutes = securitySettings.dailyGoalMinutes,
+                                        examEpochDay = securitySettings.examTargetEpochDay,
+                                        addedFocusMinutes = mins
+                                    )
+                                },
+                                onAddTask = viewModel::addTask,
+                                onToggleTask = viewModel::toggleTask,
+                                onDeleteTask = viewModel::deleteTask,
+                                onAddFlashcard = viewModel::addFlashcard,
+                                onToggleFlashcardMastered = viewModel::toggleFlashcardMastered,
+                                onDeleteFlashcard = viewModel::deleteFlashcard
+                            )
+                            showGames -> GamesScreen(
+                                restrictedLockEnabled = securitySettings.restrictedGamesLockEnabled,
+                                arenaUnlockedInSession = arenaUnlockedInSession,
+                                onUnlockArenaSession = onUnlockArenaSession,
+                                scoresState = scoresState,
+                                onRecordScore = viewModel::recordScore,
+                                initialGameKey = requestedGameKey,
+                                onInitialGameConsumed = { requestedGameKey = null }
+                            )
                             showVault -> VaultScreen(
                                 userEmail = userEmail,
                                 userName = userName,
@@ -966,6 +1029,8 @@ private fun TasleemWorkspace(
                                         examEpochDay = securitySettings.examTargetEpochDay
                                     )
                                 },
+                                onSelectAppLanguage = onSelectAppLanguage,
+                                onToggleSimpleMode = onToggleSimpleMode,
                                 onUpdateDailyGoal = { goal ->
                                     onUpdateDailyGoal(goal)
                                     viewModel.syncStudyPreferences(
@@ -979,6 +1044,10 @@ private fun TasleemWorkspace(
                                     clearOverlays()
                                     showAdminPanel = true
                                 },
+                                onOpenProgressTracker = {
+                                    clearOverlays()
+                                    showProgressTracker = true
+                                },
                                 onLockAppNow = onLockAppNow,
                                 onSignOut = onSignOut,
                                 isOfflineMode = isOfflineMode,
@@ -986,7 +1055,7 @@ private fun TasleemWorkspace(
                                 onCheckForUpdate = { refreshAppUpdate(manual = true) },
                                 onDownloadUpdate = { url -> AppUpdateChecker.openUpdateDownload(workspaceContext, url) }
                             )
-                            else -> when (selectedTab) {
+                            else -> when (safeSelectedTab) {
                                 0 -> DashboardScreen(
                                     userName = userName,
                                     totalFocusMinutes = securitySettings.totalFocusMinutes,
@@ -1015,7 +1084,7 @@ private fun TasleemWorkspace(
                                     },
                                     onOpenProgressTracker = {
                                         clearOverlays()
-                                        showProgressTracker = true
+                                        selectedTab = 2
                                     },
                                     onOpenAdminPanel = {
                                         clearOverlays()
@@ -1052,26 +1121,37 @@ private fun TasleemWorkspace(
                                         selectedTab = 1
                                     },
                                     onOpenCalculator = { sub ->
+                                        clearOverlays()
                                         calcSubTab = sub
-                                        selectedTab = 2
+                                        showCalculators = true
                                     },
                                     onOpenTool = { sub ->
+                                        clearOverlays()
                                         toolsSubTab = sub
-                                        selectedTab = 3
+                                        showTools = true
                                     },
                                     onOpenGame = { gameKey ->
+                                        clearOverlays()
                                         requestedGameKey = gameKey
-                                        selectedTab = 4
+                                        showGames = true
                                     },
                                     onOpenVault = {
                                         clearOverlays()
-                                        showVault = true
+                                        selectedTab = 3
                                     },
                                     onOpenAiTutor = { sub ->
                                         clearOverlays()
                                         aiTutorSubTab = sub
                                         showAiTutor = true
                                     },
+                                    onOpenVideoClasses = {
+                                        clearOverlays()
+                                        showVideoClasses = true
+                                    },
+                                    onOpenSearch = { showUniversalSearch = true },
+                                    simpleModeEnabled = securitySettings.simpleModeEnabled,
+                                    appLanguage = securitySettings.appLanguage,
+                                    onToggleSimpleMode = onToggleSimpleMode,
                                     availableUpdate = if (updateBannerDismissed) null else (updateState as? AppUpdateCheckState.UpdateAvailable)?.info,
                                     onDownloadUpdate = { url -> AppUpdateChecker.openUpdateDownload(workspaceContext, url) },
                                     onDismissUpdate = { updateBannerDismissed = true }
@@ -1099,7 +1179,15 @@ private fun TasleemWorkspace(
                                     onToggleQuestionBookmark = viewModel::toggleQuestionBookmark,
                                     onMarkChapterOffline = viewModel::markChapterOffline,
                                     onQuizScore = viewModel::recordScore,
-                                    onQuickNavigate = { target -> selectedTab = target },
+                                    onQuickNavigate = { target ->
+                                        clearOverlays()
+                                        when (target) {
+                                            2 -> showCalculators = true
+                                            3 -> showTools = true
+                                            4 -> showGames = true
+                                            else -> selectedTab = target.coerceIn(0, navTabs.lastIndex)
+                                        }
+                                    },
                                     onAskAiFromClass9 = { subject, prompt ->
                                         aiPrefillSubject = subject
                                         aiPrefillPrompt = prompt
@@ -1108,40 +1196,59 @@ private fun TasleemWorkspace(
                                         showAiTutor = true
                                     }
                                 )
-                                2 -> CalculatorsScreen(
-                                    selectedTab = calcSubTab,
-                                    onSelectTab = { calcSubTab = it }
+                                2 -> ProgressTrackerScreen(
+                                    progress = progress,
+                                    adminItems = adminItems,
+                                    testResultsState = testResultsState,
+                                    totalFocusMinutes = securitySettings.totalFocusMinutes,
+                                    onToggleChapterCompleted = viewModel::toggleChapterCompleted
                                 )
-                                3 -> ToolsScreen(
-                                    selectedTab = toolsSubTab,
-                                    onSelectTab = { toolsSubTab = it },
+                                3 -> VaultScreen(
+                                    userEmail = userEmail,
+                                    userName = userName,
+                                    securitySettings = securitySettings,
+                                    progress = progress,
+                                    notesState = notesState,
                                     tasksState = tasksState,
                                     flashcardsState = flashcardsState,
-                                    totalFocusMinutes = securitySettings.totalFocusMinutes,
-                                    onAddFocusMinutes = { mins ->
-                                        onAddFocusMinutes(mins)
+                                    scoresState = scoresState,
+                                    classesState = classesState,
+                                    onToggleBiometric = onToggleBiometric,
+                                    onToggleRestrictedGames = onToggleRestrictedGames,
+                                    onToggleDarkMode = onToggleDarkMode,
+                                    onSelectStudyMedium = { medium ->
+                                        onSelectStudyMedium(medium)
                                         viewModel.syncStudyPreferences(
-                                            medium = securitySettings.studyMedium,
+                                            medium = medium,
                                             dailyGoalMinutes = securitySettings.dailyGoalMinutes,
-                                            examEpochDay = securitySettings.examTargetEpochDay,
-                                            addedFocusMinutes = mins
+                                            examEpochDay = securitySettings.examTargetEpochDay
                                         )
                                     },
-                                    onAddTask = viewModel::addTask,
-                                    onToggleTask = viewModel::toggleTask,
-                                    onDeleteTask = viewModel::deleteTask,
-                                    onAddFlashcard = viewModel::addFlashcard,
-                                    onToggleFlashcardMastered = viewModel::toggleFlashcardMastered,
-                                    onDeleteFlashcard = viewModel::deleteFlashcard
-                                )
-                                4 -> GamesScreen(
-                                    restrictedLockEnabled = securitySettings.restrictedGamesLockEnabled,
-                                    arenaUnlockedInSession = arenaUnlockedInSession,
-                                    onUnlockArenaSession = onUnlockArenaSession,
-                                    scoresState = scoresState,
-                                    onRecordScore = viewModel::recordScore,
-                                    initialGameKey = requestedGameKey,
-                                    onInitialGameConsumed = { requestedGameKey = null }
+                                    onSelectAppLanguage = onSelectAppLanguage,
+                                    onToggleSimpleMode = onToggleSimpleMode,
+                                    onUpdateDailyGoal = { goal ->
+                                        onUpdateDailyGoal(goal)
+                                        viewModel.syncStudyPreferences(
+                                            medium = securitySettings.studyMedium,
+                                            dailyGoalMinutes = goal,
+                                            examEpochDay = securitySettings.examTargetEpochDay
+                                        )
+                                    },
+                                    onToggleDailyReminder = onToggleDailyReminder,
+                                    onOpenAdminPanel = {
+                                        clearOverlays()
+                                        showAdminPanel = true
+                                    },
+                                    onOpenProgressTracker = {
+                                        clearOverlays()
+                                        showProgressTracker = true
+                                    },
+                                    onLockAppNow = onLockAppNow,
+                                    onSignOut = onSignOut,
+                                    isOfflineMode = isOfflineMode,
+                                    updateState = updateState,
+                                    onCheckForUpdate = { refreshAppUpdate(manual = true) },
+                                    onDownloadUpdate = { url -> AppUpdateChecker.openUpdateDownload(workspaceContext, url) }
                                 )
                             }
                         }

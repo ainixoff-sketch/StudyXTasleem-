@@ -9,9 +9,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.util.AppLanguage
+import com.example.util.DateCompat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import com.example.util.DateCompat
 
 private val Context.tasleemDataStore: DataStore<Preferences> by preferencesDataStore(name = "tasleem_security_prefs")
 
@@ -21,6 +22,9 @@ data class SecuritySettings(
     val totalFocusMinutes: Int = 0,
     val darkModeEnabled: Boolean = false,
     val studyMedium: String = "English",
+    val appLanguage: String = AppLanguage.ENGLISH,
+    val simpleModeEnabled: Boolean = false,
+    val onboardingCompleted: Boolean = false,
     val dailyReminderEnabled: Boolean = false,
     val reminderHour: Int = 18,
     val reminderMinute: Int = 0,
@@ -37,6 +41,9 @@ class SecurityPreferences(private val context: Context) {
         private val KEY_FOCUS_MINUTES = intPreferencesKey("total_focus_minutes")
         private val KEY_DARK_MODE = booleanPreferencesKey("dark_mode_enabled")
         private val KEY_STUDY_MEDIUM = stringPreferencesKey("study_medium")
+        private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
+        private val KEY_SIMPLE_MODE = booleanPreferencesKey("simple_mode_enabled")
+        private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         private val KEY_DAILY_REMINDER = booleanPreferencesKey("daily_reminder_enabled")
         private val KEY_REMINDER_HOUR = intPreferencesKey("reminder_hour")
         private val KEY_REMINDER_MINUTE = intPreferencesKey("reminder_minute")
@@ -50,12 +57,17 @@ class SecurityPreferences(private val context: Context) {
 
     val settingsFlow: Flow<SecuritySettings> = context.tasleemDataStore.data.map { prefs ->
         val defaultExamDay = DateCompat.epochDayPlusDays(75)
+        val medium = prefs[KEY_STUDY_MEDIUM]?.takeIf { it == "English" || it == "Hindi" } ?: "English"
+        val language = AppLanguage.normalize(prefs[KEY_APP_LANGUAGE] ?: medium)
         SecuritySettings(
             biometricLockEnabled = prefs[KEY_BIOMETRIC_LOCK] ?: true,
             restrictedGamesLockEnabled = prefs[KEY_RESTRICTED_GAMES] ?: false,
             totalFocusMinutes = prefs[KEY_FOCUS_MINUTES] ?: 0,
             darkModeEnabled = prefs[KEY_DARK_MODE] ?: false,
-            studyMedium = prefs[KEY_STUDY_MEDIUM]?.takeIf { it == "English" || it == "Hindi" } ?: "English",
+            studyMedium = medium,
+            appLanguage = language,
+            simpleModeEnabled = prefs[KEY_SIMPLE_MODE] ?: false,
+            onboardingCompleted = prefs[KEY_ONBOARDING_DONE] ?: false,
             dailyReminderEnabled = prefs[KEY_DAILY_REMINDER] ?: false,
             reminderHour = prefs[KEY_REMINDER_HOUR] ?: 18,
             reminderMinute = prefs[KEY_REMINDER_MINUTE] ?: 0,
@@ -94,6 +106,34 @@ class SecurityPreferences(private val context: Context) {
         val safeMedium = if (medium == "Hindi") "Hindi" else "English"
         context.tasleemDataStore.edit { prefs ->
             prefs[KEY_STUDY_MEDIUM] = safeMedium
+            val currentLang = prefs[KEY_APP_LANGUAGE]
+            if (currentLang != AppLanguage.BILINGUAL) {
+                prefs[KEY_APP_LANGUAGE] = safeMedium
+            }
+        }
+    }
+
+    suspend fun setAppLanguage(language: String) {
+        val normalized = AppLanguage.normalize(language)
+        context.tasleemDataStore.edit { prefs ->
+            prefs[KEY_APP_LANGUAGE] = normalized
+            prefs[KEY_STUDY_MEDIUM] = AppLanguage.toStudyMedium(normalized)
+        }
+    }
+
+    suspend fun setSimpleModeEnabled(enabled: Boolean) {
+        context.tasleemDataStore.edit { prefs ->
+            prefs[KEY_SIMPLE_MODE] = enabled
+        }
+    }
+
+    suspend fun completeOnboarding(language: String, simpleMode: Boolean) {
+        val normalized = AppLanguage.normalize(language)
+        context.tasleemDataStore.edit { prefs ->
+            prefs[KEY_APP_LANGUAGE] = normalized
+            prefs[KEY_STUDY_MEDIUM] = AppLanguage.toStudyMedium(normalized)
+            prefs[KEY_SIMPLE_MODE] = simpleMode
+            prefs[KEY_ONBOARDING_DONE] = true
         }
     }
 
