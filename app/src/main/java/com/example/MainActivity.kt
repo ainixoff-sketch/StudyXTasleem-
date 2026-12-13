@@ -737,36 +737,14 @@ private fun TasleemWorkspace(
                             IconButton(
                                 onClick = { showUniversalSearch = true },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(40.dp)
                                     .testTag("topbar_search_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = "Search",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    refreshAppUpdate(manual = true)
-                                    workspaceScope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            if (hasPendingUpdate) "New APK update ready on Home & Profile."
-                                            else "You're all caught up!"
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .testTag("topbar_notify_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Notifications,
-                                    contentDescription = "Notifications & Updates",
-                                    tint = if (hasPendingUpdate) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(21.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
 
@@ -776,14 +754,14 @@ private fun TasleemWorkspace(
                                     selectedTab = if (safeSelectedTab == 3) 0 else 3
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(40.dp)
                                     .testTag("topbar_vault_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Settings,
                                     contentDescription = "Profile & Settings",
                                     tint = if (showVault || safeSelectedTab == 3) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(21.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -823,15 +801,23 @@ private fun TasleemWorkspace(
                                                 clearOverlays()
                                                 selectedTab = idx
                                             }
-                                            .padding(vertical = 6.dp)
+                                            .padding(vertical = 4.dp)
                                             .testTag(tab.tag)
                                     ) {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tabLabel,
-                                            tint = itemColor,
-                                            modifier = Modifier.size(22.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (selected) cardColor else Color.Transparent)
+                                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tabLabel,
+                                                tint = itemColor,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             text = tabLabel,

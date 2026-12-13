@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -23,11 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,22 +54,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.TextButton
 import com.example.R
 import com.example.data.auth.getAppSigningSha1
 import com.example.data.auth.isFirebaseConfigured
 import com.example.ui.components.GoogleSignInButton
-import com.example.ui.components.StatusPill
 import com.example.ui.components.TasleemGlassCard
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.CyberGold
-import com.example.ui.theme.NeonEmerald
 
 @Composable
 fun AuthScreen(
@@ -87,110 +82,86 @@ fun AuthScreen(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 480.dp)
+                .widthIn(max = 440.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.End
             ) {
-                StatusPill(
-                    text = if (firebaseConfigured) "CLOUD SYNC READY" else "OFFLINE STUDY BUILD",
-                    color = if (firebaseConfigured) NeonEmerald else CyberGold
-                )
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                IconButton(
+                    onClick = onLockApp,
+                    modifier = Modifier.testTag("auth_relock_button")
                 ) {
-                    IconButton(
-                        onClick = onLockApp,
-                        modifier = Modifier.testTag("auth_relock_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Lock Tasleem",
-                            tint = primary
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Lock app",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            // Clean flat white & light blue brand header card
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 border = BorderStroke(1.dp, primary.copy(alpha = 0.25f)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.size(84.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.studyxtasleem_logo),
-                        contentDescription = "StudyXTasleem app logo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(60.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = stringResource(R.string.auth_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = "Study Smart • Grow Smart",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Class 6–12 NCERT & Practice Tests",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.studyxtasleem_logo),
+                    contentDescription = "StudyXTasleem app logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = stringResource(R.string.auth_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
 
             TasleemGlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.auth_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     FeatureRow(Icons.AutoMirrored.Filled.MenuBook, "NCERT Books, Notes & Sample Papers")
-                    FeatureRow(Icons.Default.AutoAwesome, "Guruji AI Study Assistant & Quizzes")
-                    FeatureRow(Icons.Default.Calculate, "Scientific Calculator & Study Planner")
-                    FeatureRow(Icons.Default.CloudDone, "Cloud Sync for Notes, Tasks & Progress")
+                    FeatureRow(Icons.Default.Quiz, "Practice Tests & Chapter Quizzes")
+                    FeatureRow(Icons.Default.AutoAwesome, "AI Teacher for Easy Explanations")
                 }
             }
 
             if (!firebaseConfigured) {
-                TasleemGlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Offline APK Build (google-services.json Not Bundled)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = CyberGold
-                        )
-                        Text(
-                            text = "Google Sign-In & Online AI require google-services.json. Use the Offline button below to access NCERT books, notes, tests, calculators & games immediately.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, primary.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Tip: Tap 'Continue Offline' below to open all NCERT books, notes & tests right away.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
                 }
             }
 
@@ -199,7 +170,7 @@ fun AuthScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
-                    border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -240,7 +211,7 @@ fun AuthScreen(
 
             OutlinedButton(
                 onClick = onContinueOffline,
-                border = BorderStroke(1.dp, primary.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = primary),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

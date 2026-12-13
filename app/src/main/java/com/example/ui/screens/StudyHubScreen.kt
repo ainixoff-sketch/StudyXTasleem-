@@ -142,16 +142,17 @@ fun StudyHubScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
+            val primary = MaterialTheme.colorScheme.primary
             ScrollableTabRow(
                 selectedTabIndex = selectedTab.coerceIn(0, 3),
-                containerColor = ObsidianBg,
-                contentColor = ElectricCyan,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = primary,
                 edgePadding = 12.dp
             ) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { onSelectTab(0) },
-                    text = { Text("Academy") },
+                    text = { Text("Classes") },
                     modifier = Modifier.testTag("study_tab_classes")
                 )
                 Tab(
@@ -163,13 +164,13 @@ fun StudyHubScreen(
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { onSelectTab(2) },
-                    text = { Text("Class Manager") },
+                    text = { Text("Timetable") },
                     modifier = Modifier.testTag("study_tab_class_manager")
                 )
                 Tab(
                     selected = selectedTab == 3,
                     onClick = { onSelectTab(3) },
-                    text = { Text("Khare 9th") },
+                    text = { Text("NCERT 9th") },
                     modifier = Modifier.testTag("study_tab_class9")
                 )
             }
@@ -182,42 +183,27 @@ fun StudyHubScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(150.dp)
-                                .clip(RoundedCornerShape(20.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.tasleem_hero_banner_1795965312448),
-                                contentDescription = "Tasleem study command center",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(ObsidianBg.copy(alpha = 0.92f), ObsidianBg.copy(alpha = 0.35f))
-                                        )
-                                    )
-                                    .padding(18.dp),
-                                contentAlignment = Alignment.CenterStart
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    StatusPill(text = "MULTI-CLASS ACADEMY", color = ElectricCyan)
-                                    Text(
-                                        text = "Master Every Subject",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onBackground
-                                    )
-                                    Text(
-                                        text = "Notes, Formulas & Quizzes across Class 6–12 + Competitive",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "All Classes (6–12)",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Choose your class and open chapter notes, formulas & quizzes.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -228,22 +214,22 @@ fun StudyHubScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            QuickLaunchChip("9th NCERT Q&A", ElectricCyan, Modifier.weight(1f)) {
+                            QuickLaunchChip("NCERT Q&A", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                                 onSelectClass9SubMode(0)
                                 onSelectTab(3)
                             }
-                            QuickLaunchChip("2026–27 Papers", NeonEmerald, Modifier.weight(1f)) {
+                            QuickLaunchChip("Sample Papers", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                                 onSelectClass9SubMode(1)
                                 onSelectTab(3)
                             }
-                            QuickLaunchChip("Scientific Calc", CyberGold, Modifier.weight(1f)) { onQuickNavigate(2) }
+                            QuickLaunchChip("Calculator", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { onQuickNavigate(2) }
                         }
                     }
 
                     // Class Selector
                     item {
                         Text(
-                            text = "Select Class / Track",
+                            text = "Select Class",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -256,8 +242,8 @@ fun StudyHubScreen(
                                     onClick = { selectedTierIndex = idx },
                                     label = { Text(itemTier.title) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = ElectricCyan.copy(alpha = 0.2f),
-                                        selectedLabelColor = ElectricCyan
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.primary
                                     ),
                                     modifier = Modifier.testTag("class_chip_${itemTier.id}")
                                 )
@@ -354,8 +340,8 @@ fun StudyHubScreen(
         if (selectedTab == 1) {
             FloatingActionButton(
                 onClick = { showAddNoteDialog = true },
-                containerColor = ElectricCyan,
-                contentColor = Color(0xFF002026),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(20.dp)
@@ -369,8 +355,8 @@ fun StudyHubScreen(
                     editingCourse = null
                     showCourseDialog = true
                 },
-                containerColor = ElectricCyan,
-                contentColor = Color(0xFF002026),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(20.dp)
@@ -422,9 +408,9 @@ private fun QuickLaunchChip(
     Surface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = ObsidianCard,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
             Text(
@@ -537,7 +523,7 @@ private fun ChapterStudyDetail(
                 Spacer(Modifier.height(8.dp))
                 chapter.formulas.forEach { formula ->
                     Surface(
-                        color = ObsidianBg,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -547,7 +533,7 @@ private fun ChapterStudyDetail(
                             text = formula,
                             fontFamily = MonoFontFamily,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = ElectricCyan,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(10.dp)
                         )
                     }
@@ -607,7 +593,7 @@ private fun ChapterStudyDetail(
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                color = ObsidianBg,
+                                color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, borderColor),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -721,7 +707,7 @@ private fun AddNoteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = ObsidianCardElevated,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("New Study Note") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

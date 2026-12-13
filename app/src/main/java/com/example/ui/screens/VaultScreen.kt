@@ -130,33 +130,33 @@ fun VaultScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            TasleemGlassCard(accentColor = ElectricCyan) {
+            TasleemGlassCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Person, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(userName?.ifBlank { "Class 9 Scholar" } ?: "Class 9 Scholar", style = MaterialTheme.typography.titleLarge)
+                        Text(userName?.ifBlank { "Student" } ?: "Student", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            userEmail ?: if (isOfflineMode) "Offline Study Mode (Local)" else "Cloud Synced Account",
+                            userEmail ?: if (isOfflineMode) "Offline Mode" else "Signed in",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text("Class 9 CBSE/NCERT (2026–27) • ${securitySettings.studyMedium} Medium", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                        Text("Class 9 • ${securitySettings.studyMedium} Medium", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
-                    StatusPill("${progress.streakDays}d STREAK", NeonEmerald)
+                    StatusPill("${progress.streakDays}d Streak", NeonEmerald)
                 }
             }
         }
 
         item {
-            TasleemGlassCard(accentColor = CyberGold) {
-                Text("Scholar & Study Telemetry", style = MaterialTheme.typography.titleMedium, color = CyberGold)
+            TasleemGlassCard {
+                Text("My Activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    StatBadge("Done Ch", "${progress.completedChapterIds.size}", NeonEmerald)
-                    StatBadge("Saved Qs", "${progress.bookmarkedQuestionIds.size}", CyberGold)
-                    StatBadge("Notes", "$notesCount", ElectricCyan)
-                    StatBadge("Courses", "$classesCount", NeonViolet)
+                    StatBadge("Chapters", "${progress.completedChapterIds.size}", NeonEmerald)
+                    StatBadge("Saved Qs", "${progress.bookmarkedQuestionIds.size}", MaterialTheme.colorScheme.primary)
+                    StatBadge("Notes", "$notesCount", MaterialTheme.colorScheme.primary)
+                    StatBadge("Classes", "$classesCount", MaterialTheme.colorScheme.primary)
                     StatBadge("Tasks", "$tasksCount", NeonEmerald)
                 }
             }
@@ -301,11 +301,11 @@ fun VaultScreen(
         }
 
         item {
-            TasleemGlassCard(accentColor = ElectricCyan) {
+            TasleemGlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("Admin Content Panel (CMS)", style = MaterialTheme.typography.titleMedium, color = ElectricCyan, fontWeight = FontWeight.Bold)
-                        Text("Add/edit custom subjects, chapters, PDFs, Q&As, papers & MCQs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Teacher / Admin Panel", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Add or edit subjects, notes, papers and quizzes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -315,35 +315,34 @@ fun VaultScreen(
                 ) {
                     Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Open Admin Panel")
+                    Text("Open Teacher Panel")
                 }
             }
         }
 
         item {
-            TasleemGlassCard(accentColor = ElectricCyan) {
+            TasleemGlassCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = ElectricCyan)
+                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "APK Auto-Update Sync",
+                        text = "App Updates",
                         style = MaterialTheme.typography.titleMedium,
-                        color = ElectricCyan,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Installed: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                    text = "Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 val statusLabel = when (updateState) {
-                    AppUpdateCheckState.Idle -> "Push changes to GitHub to auto-build the latest APK."
-                    AppUpdateCheckState.Checking -> "Checking GitHub latest APK release..."
-                    is AppUpdateCheckState.UpToDate -> "You are on the latest release (v${updateState.currentVersionName})."
-                    is AppUpdateCheckState.UpdateAvailable -> "New update ready: v${updateState.info.versionName} (Build ${updateState.info.versionCode})"
-                    is AppUpdateCheckState.Error -> "Could not check now (${updateState.message})."
+                    AppUpdateCheckState.Idle -> "Check if a newer app update is available."
+                    AppUpdateCheckState.Checking -> "Checking for updates..."
+                    is AppUpdateCheckState.UpToDate -> "You are using the latest version (v${updateState.currentVersionName})."
+                    is AppUpdateCheckState.UpdateAvailable -> "New update ready: v${updateState.info.versionName}"
+                    is AppUpdateCheckState.Error -> "Could not check right now."
                 }
                 Text(
                     text = statusLabel,
@@ -369,25 +368,25 @@ fun VaultScreen(
                     Button(
                         onClick = { onDownloadUpdate(targetUrl) },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = NeonEmerald,
-                            contentColor = Color(0xFF002114)
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier.weight(1f).height(48.dp).testTag("vault_download_update_btn")
                     ) {
                         Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Download APK", fontWeight = FontWeight.Bold)
+                        Text("Download APK", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
         item {
-            TasleemGlassCard(accentColor = NeonEmerald) {
+            TasleemGlassCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Security, contentDescription = null, tint = NeonEmerald)
+                    Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Tasleem Security Controls", style = MaterialTheme.typography.titleMedium, color = NeonEmerald)
+                    Text("App Lock & Privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
 
@@ -395,16 +394,15 @@ fun VaultScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Fingerprint, contentDescription = null, tint = ElectricCyan)
+                    Icon(Icons.Default.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Biometric App Lock", style = MaterialTheme.typography.bodyLarge)
-                        Text("Auto-prompt fingerprint/face on launch", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Lock App on Open", style = MaterialTheme.typography.bodyLarge)
+                        Text("Ask fingerprint or access key when opening app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = securitySettings.biometricLockEnabled,
-                        onCheckedChange = onToggleBiometric,
-                        colors = SwitchDefaults.colors(checkedThumbColor = ElectricCyan)
+                        onCheckedChange = onToggleBiometric
                     )
                 }
 
@@ -414,46 +412,48 @@ fun VaultScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = CyberGold)
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Restricted Arena Lock", style = MaterialTheme.typography.bodyLarge)
-                        Text("Gate Games behind Ayangamer95 / Biometrics ($cardsCount cards, $totalBestScore XP)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Lock Games Section", style = MaterialTheme.typography.bodyLarge)
+                        Text("Require key before opening games ($cardsCount cards, $totalBestScore pts)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = securitySettings.restrictedGamesLockEnabled,
                         onCheckedChange = onToggleRestrictedGames,
-                        colors = SwitchDefaults.colors(checkedThumbColor = CyberGold),
                         modifier = Modifier.testTag("restricted_games_switch")
                     )
                 }
 
                 Spacer(Modifier.height(10.dp))
-                StatusPill("Master Access Key: Ayangamer95", ElectricCyan)
+                StatusPill("Default Key: Ayangamer95", MaterialTheme.colorScheme.primary)
             }
         }
 
         item {
             Button(
                 onClick = onLockAppNow,
-                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("vault_lock_now_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = Color(0xFF002026))
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("vault_lock_now_button"),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Icon(Icons.Default.Lock, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Lock Tasleem Vault Now")
+                Text("Lock App Now")
             }
         }
 
         item {
             OutlinedButton(
                 onClick = onSignOut,
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("vault_sign_out_button")
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("vault_sign_out_button")
             ) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = CrimsonAlert)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (isOfflineMode) "Exit Offline Mode" else "Sign Out of Cloud Sync",
+                    if (isOfflineMode) "Exit Offline Mode" else "Sign Out",
                     color = CrimsonAlert
                 )
             }

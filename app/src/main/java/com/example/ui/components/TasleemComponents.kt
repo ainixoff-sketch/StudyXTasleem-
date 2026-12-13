@@ -194,16 +194,16 @@ fun RestrictedAccessDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = ObsidianCardElevated,
+        containerColor = MaterialTheme.colorScheme.surface,
         icon = {
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(ElectricCyan.copy(alpha = 0.14f)),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Lock, contentDescription = "Restricted lock", tint = ElectricCyan)
+                Icon(Icons.Default.Lock, contentDescription = "App lock", tint = MaterialTheme.colorScheme.primary)
             }
         },
         title = {
@@ -231,8 +231,8 @@ fun RestrictedAccessDialog(
                         }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ElectricCyan,
-                        unfocusedBorderColor = ObsidianBorder
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

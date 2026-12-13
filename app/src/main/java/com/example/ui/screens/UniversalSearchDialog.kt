@@ -397,14 +397,18 @@ fun OnboardingLanguageModeDialog(
     var simpleMode by remember { mutableStateOf(initialSimpleMode) }
     val strings = remember(selectedLang) { AppStrings.forLanguage(selectedLang) }
 
+    val primary = MaterialTheme.colorScheme.primary
+
     Dialog(
         onDismissRequest = { onComplete(selectedLang, simpleMode) },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 10.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp)
@@ -414,24 +418,24 @@ fun OnboardingLanguageModeDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.horizontalGradient(listOf(HeaderNavyStart, HeaderNavyEnd, BrandPurple)))
-                        .padding(20.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(18.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Translate, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Translate, contentDescription = null, tint = primary, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = strings.onboardingTitle,
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                         Text(
                             text = strings.onboardingSubtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.88f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -449,16 +453,16 @@ fun OnboardingLanguageModeDialog(
                         listOf(
                             Triple(AppLanguage.ENGLISH, "English", "Clean English menus & study content"),
                             Triple(AppLanguage.HINDI, "हिंदी (Hindi)", "संपूर्ण हिंदी नेविगेशन और NCERT सामग्री"),
-                            Triple(AppLanguage.BILINGUAL, "Hindi + English", "Bilingual labels + Hinglish AI explanations")
+                            Triple(AppLanguage.BILINGUAL, "Hindi + English", "Easy Hinglish menus & explanations")
                         ).forEach { (key, title, desc) ->
                             val isSelected = selectedLang == key
                             Surface(
                                 onClick = { selectedLang = key },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) BrandPurple.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) BrandPurple else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                    color = if (isSelected) primary else MaterialTheme.colorScheme.outline
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -469,11 +473,11 @@ fun OnboardingLanguageModeDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                        Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                                         Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if (isSelected) {
-                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BrandPurple)
+                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = primary)
                                     }
                                 }
                             }
@@ -490,8 +494,8 @@ fun OnboardingLanguageModeDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ModeOptionCard(
-                            title = strings.simpleMode,
-                            desc = "Big buttons, essential study tools",
+                            title = "${strings.simpleMode} ★",
+                            desc = "Easy, clean layout (Recommended)",
                             selected = simpleMode,
                             onClick = { simpleMode = true },
                             modifier = Modifier
@@ -500,7 +504,7 @@ fun OnboardingLanguageModeDialog(
                         )
                         ModeOptionCard(
                             title = strings.advancedMode,
-                            desc = "Full analytics, calculators & AI lab",
+                            desc = "All tools, calculators & games",
                             selected = !simpleMode,
                             onClick = { simpleMode = false },
                             modifier = Modifier
@@ -511,14 +515,14 @@ fun OnboardingLanguageModeDialog(
 
                     Button(
                         onClick = { onComplete(selectedLang, simpleMode) },
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandPurple, contentColor = Color.White),
-                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(48.dp)
                             .testTag("onboarding_start_button")
                     ) {
-                        Text(strings.startLearning, fontWeight = FontWeight.ExtraBold)
+                        Text(strings.startLearning, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(10.dp))
                 }
@@ -535,13 +539,14 @@ private fun ModeOptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) BrandPurple.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) BrandPurple else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            color = if (selected) primary else MaterialTheme.colorScheme.outline
         ),
         modifier = modifier
     ) {
@@ -549,7 +554,7 @@ private fun ModeOptionCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (selected) BrandPurple else MaterialTheme.colorScheme.onSurface)
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (selected) primary else MaterialTheme.colorScheme.onSurface)
             Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

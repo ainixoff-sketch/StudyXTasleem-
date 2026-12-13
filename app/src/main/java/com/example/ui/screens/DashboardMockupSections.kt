@@ -2,9 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 
 /**
- * Simple, clean flat Search Bar rendered at the top of the Home screen.
+ * Simple flat Search Bar at the top of the Home screen.
  */
 @Composable
 fun CleanHomeSearchBar(
@@ -83,7 +81,7 @@ fun CleanHomeSearchBar(
 }
 
 /**
- * Clean, flat white & light blue Welcome and Study Progress Card (no 3D art, no gradients, no heavy shadows).
+ * Simple, clean white & light blue Welcome Card.
  */
 @Composable
 fun CleanWelcomeProgressCard(
@@ -105,7 +103,7 @@ fun CleanWelcomeProgressCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
-        border = BorderStroke(1.dp, primary.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.2f)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
@@ -119,11 +117,11 @@ fun CleanWelcomeProgressCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Hello, $firstName",
+                        text = "Hi, $firstName",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -131,7 +129,7 @@ fun CleanWelcomeProgressCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Class 9 CBSE / NCERT • $streakDays day streak",
+                        text = "Class 9 Study • $streakDays day streak",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -154,89 +152,72 @@ fun CleanWelcomeProgressCard(
                 }
             }
 
-            // Simple progress bar
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Syllabus: $safePercent% • Today: ${todayMinutes}/${dailyGoalMinutes}m",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "$safePercent%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = { (safePercent / 100f).coerceAtLeast(goalRatio * 0.25f).coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = primary,
-                    trackColor = MaterialTheme.colorScheme.surface
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Surface(
+                onClick = onViewProgress,
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("progress_view_details_btn")
             ) {
-                Button(
-                    onClick = onStartStudying,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("hero_lets_start_btn")
-                ) {
-                    Text("Continue Studying", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-                Surface(
-                    onClick = onViewProgress,
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.testTag("progress_view_details_btn")
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Progress",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = primary
+                            text = "Today's Goal: ${todayMinutes}/${dailyGoalMinutes} min",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium
                         )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = primary,
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            text = "$safePercent% done",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = primary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
+                    LinearProgressIndicator(
+                        progress = { (safePercent / 100f).coerceAtLeast(goalRatio * 0.25f).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = primary,
+                        trackColor = MaterialTheme.colorScheme.primaryContainer
+                    )
                 }
+            }
+
+            Button(
+                onClick = onStartStudying,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .testTag("hero_lets_start_btn")
+            ) {
+                Text("Open NCERT Books", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }
     }
 }
 
 /**
- * Clean, flat AI Study Assistant banner card using the app logo.
+ * Simple AI Teacher quick card.
  */
 @Composable
 fun CleanAiAssistantCard(
@@ -262,22 +243,22 @@ fun CleanAiAssistantCard(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.studyxtasleem_logo),
-                contentDescription = "Guruji AI Study Assistant",
+                contentDescription = "Ask AI Teacher",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .clip(RoundedCornerShape(10.dp))
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Guruji AI Study Assistant",
+                    text = "Ask AI Teacher",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Ask doubts, upload question photos, or create notes & quizzes",
+                    text = "Ask any question or upload a photo",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -286,7 +267,7 @@ fun CleanAiAssistantCard(
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "Open AI Assistant",
+                contentDescription = "Open AI Teacher",
                 tint = primary,
                 modifier = Modifier.size(20.dp)
             )
